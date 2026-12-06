@@ -111,3 +111,8 @@ Pedidos:
 ## Siguiente paso: conectar la app (frontend) con este backend
 
 Ahora mismo, la app de React Native (`cgfood/`) todavía usa datos de ejemplo en memoria (`AuthContext`, `CartContext`, `OrdersContext`, `ProductsContext`). El siguiente paso es reemplazar esas simulaciones por llamadas reales a esta API (con `fetch` o `axios`), usando la URL pública que te da Railway. Cuando quieras, seguimos con eso.
+
+## Producción (Railway)
+
+- Root Directory: `backend`. Build: `npm run build`. Start: `npm run migrate:prod && npm start` (aplica el esquema —seguro de repetir— y arranca el servidor).
+- Límites de seguridad del login: máximo 3 códigos por correo cada 24 horas, y cada código se bloquea tras 5 intentos fallidos.

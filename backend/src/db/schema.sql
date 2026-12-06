@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS email_codes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Intentos fallidos de verificación (el código se bloquea al llegar al máximo).
+ALTER TABLE email_codes ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0;
+
 CREATE INDEX IF NOT EXISTS idx_email_codes_correo ON email_codes(correo);
 
 CREATE TABLE IF NOT EXISTS vendors (

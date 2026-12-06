@@ -10,6 +10,12 @@ const router = Router();
 
 const UNIVERSITY_EMAIL_DOMAIN = (process.env.UNIVERSITY_EMAIL_DOMAIN || '@estudiantes.uni.edu.mx').toLowerCase();
 
+// Máximo de códigos que se pueden pedir por correo en una ventana de 24 horas.
+const MAX_CODES_PER_DAY = 3;
+
+// Intentos fallidos permitidos por código antes de bloquearlo (evita adivinar el código de 6 dígitos).
+const MAX_VERIFY_ATTEMPTS = 5;
+
 const requestCodeSchema = z.object({
   nombre: z.string().trim().min(1, 'Escribe tu nombre completo.'),
   correo: z.string().trim().toLowerCase().email('Correo inválido.'),
@@ -24,6 +30,16 @@ router.post('/request-code', async (req, res) => {
 
   if (!correo.endsWith(UNIVERSITY_EMAIL_DOMAIN)) {
     return res.status(400).json({ error: `Usa tu correo institucional (termina en ${UNIVERSITY_EMAIL_DOMAIN}).` });
+  }
+
+  const { rows: recent } = await pool.query(
+    `SELECT COUNT(*)::int AS total FROM email_codes WHERE correo = $1 AND created_at > now() - interval '24 hours'`,
+    [correo]
+  );
+  if (recent[0].total >= MAX_CODES_PER_DAY) {
+    return res.status(429).json({
+      error: `Ya pediste ${MAX_CODES_PER_DAY} códigos hoy. Intenta de nuevo mañana o usa el último código que te llegó.`,
+    });
   }
 
   const code = generateSixDigitCode();
@@ -58,15 +74,35 @@ router.post('/verify-code', async (req, res) => {
   const { correo, code } = parsed.data;
   const codeHash = hashCode(code);
 
+  // Solo vale el último código pedido que siga vigente.
   const { rows } = await pool.query(
-    `SELECT id, nombre FROM email_codes
-     WHERE correo = $1 AND code_hash = $2 AND consumed = false AND expires_at > now()
+    `SELECT id, nombre, code_hash FROM email_codes
+     WHERE correo = $1 AND consumed = false AND expires_at > now()
      ORDER BY created_at DESC LIMIT 1`,
-    [correo, codeHash]
+    [correo]
   );
 
   if (rows.length === 0) {
     return res.status(400).json({ error: 'El código es incorrecto o ya expiró. Pide uno nuevo.' });
+  }
+
+  // Se cuenta el intento ANTES de comparar y de forma atómica, así varias peticiones
+  // en paralelo no pueden saltarse el límite.
+  const attempt = await pool.query(
+    `UPDATE email_codes SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 RETURNING attempts`,
+    [rows[0].id, MAX_VERIFY_ATTEMPTS]
+  );
+  if (attempt.rows.length === 0) {
+    return res.status(429).json({ error: 'Demasiados intentos fallidos. Pide un código nuevo.' });
+  }
+
+  if (rows[0].code_hash !== codeHash) {
+    const restantes = MAX_VERIFY_ATTEMPTS - attempt.rows[0].attempts;
+    return res.status(400).json({
+      error: restantes > 0
+        ? `Código incorrecto. Te quedan ${restantes} intento${restantes === 1 ? '' : 's'}.`
+        : 'Código incorrecto. Pide un código nuevo.',
+    });
   }
 
   await pool.query(`UPDATE email_codes SET consumed = true WHERE id = $1`, [rows[0].id]);
