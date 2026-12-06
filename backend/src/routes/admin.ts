@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db/pool';
 import { requireAuth, requireAdmin, AuthedRequest } from '../middleware/auth';
-import { sendVendorReviewEmail } from '../lib/email';
+import { sendVendorReviewEmail, sendLiquidacionPagadaEmail } from '../lib/email';
+import { generarLiquidaciones } from '../lib/liquidaciones';
 import { toPublicVendor } from './vendors';
 
 // Revisión de solicitudes de vendedores. Acceso: correos listados en ADMIN_EMAILS.
@@ -58,6 +59,123 @@ router.patch('/vendors/:id/revision', async (req: AuthedRequest, res) => {
   }
 
   res.json({ vendor: toPublicVendor(vendor, true) });
+});
+
+// ===== Liquidaciones a vendedores =====
+
+router.get('/liquidaciones', async (req, res) => {
+  const estado = z.enum(['pendiente', 'pagada', 'fallida']).catch('pendiente').parse(req.query.estado);
+  const { rows } = await pool.query(
+    `SELECT l.*, l.monto::float AS monto_num, v.nombre AS vendor_nombre, u.correo AS owner_correo,
+            (SELECT COUNT(*)::int FROM orders o WHERE o.liquidacion_id = l.id) AS pedidos
+     FROM liquidaciones l JOIN vendors v ON v.id = l.vendor_id LEFT JOIN users u ON u.id = v.owner_user_id
+     WHERE l.estado = $1 ORDER BY l.created_at ASC LIMIT 200`,
+    [estado]
+  );
+  res.json({
+    liquidaciones: rows.map((l) => ({
+      id: l.id,
+      vendorNombre: l.vendor_nombre,
+      ownerCorreo: l.owner_correo,
+      monto: l.monto_num,
+      clabe: l.clabe,
+      titular: l.titular,
+      motivo: l.motivo,
+      estado: l.estado,
+      referencia: l.referencia,
+      pedidos: l.pedidos,
+      creadaEn: new Date(l.created_at).getTime(),
+      pagadaEn: l.pagada_at ? new Date(l.pagada_at).getTime() : null,
+    })),
+  });
+});
+
+// Genera ahora las liquidaciones que correspondan (también corre sola cada 15 minutos).
+router.post('/liquidaciones/generar', async (_req, res) => {
+  const creadas = await generarLiquidaciones();
+  res.json({ creadas });
+});
+
+const pagoLiquidacionSchema = z.object({
+  estado: z.enum(['pagada', 'fallida']),
+  referencia: z.string().trim().min(1, 'Escribe la clave de rastreo o referencia de la transferencia.').max(100).optional(),
+});
+
+router.patch('/liquidaciones/:id', async (req, res) => {
+  const parsed = pagoLiquidacionSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' });
+  const { estado, referencia } = parsed.data;
+  if (estado === 'pagada' && !referencia) {
+    return res.status(400).json({ error: 'Escribe la clave de rastreo o referencia de la transferencia.' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `UPDATE liquidaciones SET estado = $1, referencia = $2, pagada_at = CASE WHEN $1 = 'pagada' THEN now() ELSE NULL END
+       WHERE id = $3 AND estado = 'pendiente' RETURNING *`,
+      [estado, referencia ?? null, req.params.id]
+    );
+    if (rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Esta liquidación ya no está pendiente.' });
+    }
+    // Si la transferencia falló, sus pedidos vuelven al saldo del vendedor para la siguiente liquidación.
+    if (estado === 'fallida') {
+      await client.query(`UPDATE orders SET liquidacion_id = NULL WHERE liquidacion_id = $1`, [req.params.id]);
+    }
+    await client.query('COMMIT');
+
+    const liq = rows[0];
+    if (estado === 'pagada') {
+      const { rows: owner } = await pool.query(
+        `SELECT u.nombre, u.correo FROM vendors v JOIN users u ON u.id = v.owner_user_id WHERE v.id = $1`,
+        [liq.vendor_id]
+      );
+      if (owner.length > 0) {
+        sendLiquidacionPagadaEmail(owner[0].correo, owner[0].nombre, Number(liq.monto), liq.clabe.slice(-4), referencia!).catch((err) =>
+          console.error('No se pudo enviar el aviso de liquidación:', err)
+        );
+      }
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+// ===== Reembolsos: pedidos pagados en línea que se cancelaron =====
+
+router.get('/reembolsos', async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT o.id, o.total::float AS total, o.mp_payment_id, o.created_at, v.nombre AS vendor_nombre, u.nombre AS buyer_nombre, u.correo AS buyer_correo
+     FROM orders o JOIN vendors v ON v.id = o.vendor_id JOIN users u ON u.id = o.buyer_id
+     WHERE o.pago_estado = 'reembolso_pendiente' ORDER BY o.created_at ASC`
+  );
+  res.json({
+    reembolsos: rows.map((r) => ({
+      orderId: r.id,
+      total: r.total,
+      mpPaymentId: r.mp_payment_id,
+      vendorNombre: r.vendor_nombre,
+      buyerNombre: r.buyer_nombre,
+      buyerCorreo: r.buyer_correo,
+      creadoEn: new Date(r.created_at).getTime(),
+    })),
+  });
+});
+
+router.patch('/reembolsos/:orderId', async (req, res) => {
+  const { rows } = await pool.query(
+    `UPDATE orders SET pago_estado = 'reembolsado' WHERE id = $1 AND pago_estado = 'reembolso_pendiente' RETURNING id`,
+    [req.params.orderId]
+  );
+  if (rows.length === 0) return res.status(409).json({ error: 'Este pedido no tiene un reembolso pendiente.' });
+  res.json({ ok: true });
 });
 
 export default router;

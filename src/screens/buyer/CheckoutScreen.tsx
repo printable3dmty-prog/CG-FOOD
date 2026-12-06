@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
@@ -8,6 +8,13 @@ import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import * as ordersApi from '../../api/orders';
 import { BuyerStackParamList } from '../../navigation/types';
+import { MetodoPago } from '../../types';
+
+const METODOS: { id: MetodoPago; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { id: 'mercadopago', label: 'Pagar en línea', icon: 'shield-checkmark-outline' },
+  { id: 'efectivo', label: 'Efectivo al recoger', icon: 'cash-outline' },
+  { id: 'transferencia', label: 'Transferencia', icon: 'card-outline' },
+];
 
 type Props = NativeStackScreenProps<BuyerStackParamList, 'Checkout'>;
 
@@ -18,7 +25,7 @@ export default function CheckoutScreen({ navigation }: Props) {
   const { user } = useAuth();
 
   const [puntoEntrega, setPuntoEntrega] = useState(PUNTOS_ENTREGA[0]);
-  const [metodoPago, setMetodoPago] = useState<'efectivo' | 'transferencia'>('efectivo');
+  const [metodoPago, setMetodoPago] = useState<MetodoPago>('efectivo');
   const [notas, setNotas] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -37,6 +44,11 @@ export default function CheckoutScreen({ navigation }: Props) {
       });
       clearCart();
       navigation.replace('OrderTracking', { orderId: order.id });
+      // Pago en línea: abrimos el checkout de Mercado Pago. Al volver a la app,
+      // la pantalla de seguimiento detecta el pago sola (o deja reabrir el link).
+      if (order.metodoPago === 'mercadopago' && order.checkoutUrl) {
+        Linking.openURL(order.checkoutUrl).catch(() => {});
+      }
     } catch (err: any) {
       setErrorMsg(err?.message ?? 'No se pudo enviar el pedido. Intenta de nuevo.');
     } finally {
@@ -75,23 +87,28 @@ export default function CheckoutScreen({ navigation }: Props) {
 
       <Text style={styles.sectionLabel}>Método de pago</Text>
       <View style={styles.payRow}>
-        {(['efectivo', 'transferencia'] as const).map((metodo) => (
+        {METODOS.map((metodo) => (
           <TouchableOpacity
-            key={metodo}
-            onPress={() => setMetodoPago(metodo)}
-            style={[styles.payOption, metodoPago === metodo && styles.payOptionActive, shadow.card]}
+            key={metodo.id}
+            onPress={() => setMetodoPago(metodo.id)}
+            style={[styles.payOption, metodoPago === metodo.id && styles.payOptionActive, shadow.card]}
           >
             <Ionicons
-              name={metodo === 'efectivo' ? 'cash-outline' : 'card-outline'}
+              name={metodo.icon}
               size={20}
-              color={metodoPago === metodo ? colors.primary : colors.textSecondary}
+              color={metodoPago === metodo.id ? colors.primary : colors.textSecondary}
             />
-            <Text style={[styles.payOptionText, metodoPago === metodo && { color: colors.primary }]}>
-              {metodo === 'efectivo' ? 'Efectivo al recoger' : 'Transferencia'}
+            <Text style={[styles.payOptionText, metodoPago === metodo.id && { color: colors.primary }]}>
+              {metodo.label}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
+      {metodoPago === 'mercadopago' && (
+        <Text style={styles.payHint}>
+          Pagas con tarjeta, OXXO o saldo a través de Mercado Pago. El vendedor recibe tu pedido en cuanto se confirme el pago.
+        </Text>
+      )}
 
       <Text style={styles.sectionLabel}>Notas para el vendedor (opcional)</Text>
       <TextInput
@@ -117,7 +134,7 @@ export default function CheckoutScreen({ navigation }: Props) {
 
       {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
 
-      <Button label="Confirmar pedido" onPress={confirmar} loading={enviando} style={{ marginTop: spacing.lg }} />
+      <Button label={metodoPago === 'mercadopago' ? 'Ir a pagar' : 'Confirmar pedido'} onPress={confirmar} loading={enviando} style={{ marginTop: spacing.lg }} />
     </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -154,7 +171,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   payOptionActive: { borderColor: colors.primary, backgroundColor: colors.primary + '10' },
-  payOptionText: { fontSize: fontSize.xs, fontWeight: '700', color: colors.textSecondary },
+  payOptionText: { fontSize: fontSize.xs, fontWeight: '700', color: colors.textSecondary, textAlign: 'center' },
+  payHint: { fontSize: fontSize.xs, color: colors.textSecondary, marginTop: spacing.sm, lineHeight: 17 },
   notesInput: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

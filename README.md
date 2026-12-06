@@ -50,8 +50,25 @@ Cada negocio nuevo queda **en revisión** y no aparece para los compradores hast
 ## Impuestos (IVA e ISR)
 
 Las tasas están en `backend/src/lib/taxes.ts` (confirmarlas con un contador). El panel del vendedor separa:
-- **Retenido por CG-FOOD**: pagos en línea (métodos en `METODOS_CON_RETENCION`; hoy ninguno, se activará con Mercado Pago).
+- **Retenido por CG-FOOD**: pagos en línea con Mercado Pago (`METODOS_CON_RETENCION`).
 - **A cargo del vendedor**: efectivo y transferencia directa, que no pasan por la plataforma.
+
+## Pagos con Mercado Pago y transferencias a vendedores
+
+1. En [Mercado Pago Developers](https://www.mercadopago.com.mx/developers/panel/app) crea una aplicación (Checkout Pro) y copia el **Access Token de producción**.
+2. En la misma aplicación, **Webhooks → Configurar notificaciones**: URL de producción `https://cg-food-production.up.railway.app/payments/mercadopago/webhook`, evento **Pagos**. Copia la **clave secreta** que te muestra.
+3. Variables en Railway: `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `PUBLIC_API_URL=https://cg-food-production.up.railway.app` y, opcionales, `COMISION_PORCENTAJE` (default 5) y `UMBRAL_LIQUIDACION` (default 300).
+
+Cómo funciona:
+- El comprador elige **Pagar en línea**; se abre el checkout de Mercado Pago. El vendedor no ve el pedido hasta que el pago se confirma (el webhook lo marca; si no llega, la app lo consulta al abrir el pedido).
+- Al entregar un pedido pagado en línea se congela su desglose: total − comisión 5% − IVA retenido − ISR retenido = neto del vendedor.
+- Cada 15 minutos el backend crea una **liquidación** por vendedor cuando su saldo llega a $300 o, cada lunes, por lo entregado la semana anterior (`TZ_NEGOCIO`).
+- Mercado Pago no ofrece una API pública para enviar SPEI a terceros, así que el administrador hace la transferencia desde su cuenta y la marca en **Perfil → Pagos a vendedores y reembolsos** con la clave de rastreo (el vendedor recibe un correo). Si falla, el saldo regresa al vendedor.
+- Si se cancela un pedido ya pagado, aparece en **Reembolsos**: devuélvelo desde el panel de Mercado Pago y márcalo ahí.
+
+## Aviso de privacidad
+
+El texto está en `src/legal/privacy.ts`. **Llena los datos del responsable** (`RESPONSABLE`: nombre, domicilio y correo) y haz que lo revise un abogado antes de publicar la app.
 
 ## Antes de lanzarla de verdad
 

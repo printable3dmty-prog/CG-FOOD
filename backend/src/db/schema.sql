@@ -101,3 +101,44 @@ ALTER TABLE vendors ADD COLUMN IF NOT EXISTS revisado_at TIMESTAMPTZ;
 ALTER TABLE vendors ADD COLUMN IF NOT EXISTS rfc TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_orders_vendor_created ON orders(vendor_id, created_at);
+
+-- ===== Pagos con Mercado Pago y liquidaciones a vendedores =====
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_metodo_pago_check;
+ALTER TABLE orders ADD CONSTRAINT orders_metodo_pago_check
+  CHECK (metodo_pago IN ('efectivo', 'transferencia', 'mercadopago'));
+
+-- no_aplica: efectivo/transferencia. pendiente: esperando pago en Mercado Pago.
+-- reembolso_pendiente: pedido pagado que se canceló; hay que devolver el dinero desde Mercado Pago.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pago_estado TEXT NOT NULL DEFAULT 'no_aplica'
+  CHECK (pago_estado IN ('no_aplica', 'pendiente', 'aprobado', 'rechazado', 'reembolso_pendiente', 'reembolsado'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS mp_preference_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS mp_checkout_url TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS mp_payment_id TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pagado_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS entregado_at TIMESTAMPTZ;
+-- Desglose congelado al entregar un pedido pagado en línea (lo que se le debe al vendedor).
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS comision NUMERIC(10,2);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS iva_retenido NUMERIC(10,2);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS isr_retenido NUMERIC(10,2);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS neto_vendedor NUMERIC(10,2);
+
+-- Cuenta donde el vendedor recibe sus liquidaciones (CLABE de 18 dígitos, p. ej. la de su cuenta Mercado Pago).
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS clabe TEXT;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS titular_cuenta TEXT;
+
+CREATE TABLE IF NOT EXISTS liquidaciones (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  vendor_id   UUID NOT NULL REFERENCES vendors(id),
+  monto       NUMERIC(10,2) NOT NULL CHECK (monto > 0),
+  clabe       TEXT NOT NULL,
+  titular     TEXT,
+  motivo      TEXT NOT NULL CHECK (motivo IN ('umbral', 'semanal')),
+  estado      TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'pagada', 'fallida')),
+  referencia  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  pagada_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_liquidaciones_vendor ON liquidaciones(vendor_id, created_at DESC);
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS liquidacion_id UUID REFERENCES liquidaciones(id);
+CREATE INDEX IF NOT EXISTS idx_orders_por_liquidar ON orders(vendor_id) WHERE liquidacion_id IS NULL AND neto_vendedor IS NOT NULL;

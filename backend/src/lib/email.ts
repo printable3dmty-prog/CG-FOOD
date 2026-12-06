@@ -38,6 +38,22 @@ export async function sendVendorReviewEmail(correo: string, nombre: string, nego
   );
 }
 
+export async function sendLiquidacionPagadaEmail(correo: string, nombre: string, monto: number, clabeFinal: string, referencia: string): Promise<void> {
+  const montoTxt = `$${monto.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  await sendEmail(
+    correo,
+    nombre,
+    `CG-FOOD te transfirió ${montoTxt}`,
+    `<div style="font-family: Arial, sans-serif; max-width: 420px; margin: 0 auto; padding: 24px;">
+       <h2 style="color:#FF5A36;">CG-FOOD</h2><p>Hola ${escapeHtml(nombre)},</p>
+       <p>Te transferimos <b>${montoTxt}</b> por tus ventas en línea a tu cuenta con CLABE terminación ${escapeHtml(clabeFinal)}.</p>
+       <p>Referencia: ${escapeHtml(referencia)}</p>
+       <p>El detalle de comisiones y retenciones está en tu panel de vendedor.</p>
+     </div>`,
+    `Liquidación pagada a ${correo}: ${montoTxt}`
+  );
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

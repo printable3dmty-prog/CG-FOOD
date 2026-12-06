@@ -1,5 +1,5 @@
 import { api } from '../lib/api';
-import { Order, OrderStatus } from '../types';
+import { MetodoPago, Order, OrderStatus, PagoEstado } from '../types';
 
 interface OrderResponse {
   id: string;
@@ -11,7 +11,9 @@ interface OrderResponse {
   total: number;
   estado: OrderStatus;
   puntoEntrega: string;
-  metodoPago: 'efectivo' | 'transferencia';
+  metodoPago: MetodoPago;
+  pagoEstado?: PagoEstado;
+  checkoutUrl?: string | null;
   notas?: string;
   creadoEn: number;
 }
@@ -28,6 +30,8 @@ function toOrder(o: OrderResponse): Order {
     estado: o.estado,
     puntoEntrega: o.puntoEntrega,
     metodoPago: o.metodoPago,
+    pagoEstado: o.pagoEstado ?? 'no_aplica',
+    checkoutUrl: o.checkoutUrl ?? null,
     notas: o.notas,
     creadoEn: o.creadoEn,
   };
@@ -37,7 +41,7 @@ export interface CreateOrderInput {
   vendorId: string;
   items: { productId: string; cantidad: number }[];
   puntoEntrega: string;
-  metodoPago: 'efectivo' | 'transferencia';
+  metodoPago: MetodoPago;
   notas?: string;
 }
 

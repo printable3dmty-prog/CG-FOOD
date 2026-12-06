@@ -9,10 +9,13 @@ interface Props {
   label: string;
   linkLabel?: string;
   onPressLink?: () => void;
+  // Segundo enlace opcional: "... y el aviso de privacidad".
+  link2Label?: string;
+  onPressLink2?: () => void;
 }
 
 // Casilla de aceptación: el texto marca/desmarca; el enlace (opcional) abre el documento.
-export default function AcceptCheckbox({ checked, onToggle, label, linkLabel, onPressLink }: Props) {
+export default function AcceptCheckbox({ checked, onToggle, label, linkLabel, onPressLink, link2Label, onPressLink2 }: Props) {
   return (
     <View style={styles.row}>
       <TouchableOpacity
@@ -34,6 +37,15 @@ export default function AcceptCheckbox({ checked, onToggle, label, linkLabel, on
             {' '}
             {linkLabel}
           </Text>
+        ) : null}
+        {link2Label && onPressLink2 ? (
+          <>
+            {' y el'}
+            <Text style={styles.link} onPress={onPressLink2}>
+              {' '}
+              {link2Label}
+            </Text>
+          </>
         ) : null}
       </Text>
     </View>

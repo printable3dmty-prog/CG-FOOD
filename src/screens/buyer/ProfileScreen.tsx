@@ -7,7 +7,7 @@ import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import Button from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
-import TermsModal from '../../components/TermsModal';
+import TermsModal, { DocumentoLegal } from '../../components/TermsModal';
 import { useVendors } from '../../context/VendorsContext';
 import { BuyerStackParamList, BuyerTabParamList } from '../../navigation/types';
 
@@ -18,7 +18,7 @@ type Props = CompositeScreenProps<
 
 export default function ProfileScreen({ navigation }: Props) {
   const { user, logout, switchRole } = useAuth();
-  const [verTerminos, setVerTerminos] = useState(false);
+  const [verDoc, setVerDoc] = useState<DocumentoLegal | null>(null);
   const { myVendor } = useVendors();
 
   if (!user) return null;
@@ -71,9 +71,13 @@ export default function ProfileScreen({ navigation }: Props) {
           { icon: 'location-outline', label: 'Puntos de entrega frecuentes' },
           { icon: 'card-outline', label: 'Métodos de pago' },
           { icon: 'help-circle-outline', label: 'Ayuda y soporte' },
-          { icon: 'document-text-outline', label: 'Términos y condiciones', onPress: () => setVerTerminos(true) },
+          { icon: 'document-text-outline', label: 'Términos y condiciones', onPress: () => setVerDoc('terminos') },
+          { icon: 'lock-closed-outline', label: 'Aviso de privacidad', onPress: () => setVerDoc('privacidad') },
           ...(user.esAdmin
-            ? [{ icon: 'shield-checkmark-outline', label: 'Solicitudes de vendedores', onPress: () => navigation.navigate('AdminVendors') }]
+            ? [
+                { icon: 'shield-checkmark-outline', label: 'Solicitudes de vendedores', onPress: () => navigation.navigate('AdminVendors') },
+                { icon: 'swap-horizontal-outline', label: 'Pagos a vendedores y reembolsos', onPress: () => navigation.navigate('AdminPayouts') },
+              ]
             : []),
         ].map((item) => (
           <TouchableOpacity key={item.label} style={styles.menuItem} onPress={'onPress' in item ? item.onPress : undefined}>
@@ -85,7 +89,7 @@ export default function ProfileScreen({ navigation }: Props) {
       </View>
 
       <Button label="Cerrar sesión" variant="outline" onPress={logout} style={{ marginTop: spacing.xl }} />
-      <TermsModal visible={verTerminos} onClose={() => setVerTerminos(false)} />
+      <TermsModal visible={verDoc !== null} documento={verDoc ?? 'terminos'} onClose={() => setVerDoc(null)} />
     </ScrollView>
   );
 }
