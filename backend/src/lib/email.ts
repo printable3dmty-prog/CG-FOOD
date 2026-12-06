@@ -4,6 +4,45 @@
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
 
 export async function sendVerificationCodeEmail(correo: string, nombre: string, code: string): Promise<void> {
+  await sendEmail(
+    correo,
+    nombre,
+    `Tu código para entrar a CG-FOOD: ${code}`,
+    `
+        <div style="font-family: Arial, sans-serif; max-width: 420px; margin: 0 auto; padding: 24px;">
+          <h2 style="color:#FF5A36;">CG-FOOD</h2>
+          <p>Hola ${escapeHtml(nombre)},</p>
+          <p>Tu código de verificación es:</p>
+          <p style="font-size: 32px; font-weight: bold; letter-spacing: 4px; color:#1A1B25;">${code}</p>
+          <p>Este código expira en 10 minutos. Si tú no pediste este código, puedes ignorar este correo.</p>
+        </div>
+      `,
+    `Código de verificación para ${correo}: ${code}`
+  );
+}
+
+export async function sendVendorReviewEmail(correo: string, nombre: string, negocio: string, aprobado: boolean, motivo?: string | null): Promise<void> {
+  const cuerpo = aprobado
+    ? `<p>¡Listo! Tu negocio <b>${escapeHtml(negocio)}</b> fue aprobado y ya aparece en CG-FOOD.</p>`
+    : `<p>Revisamos la solicitud de <b>${escapeHtml(negocio)}</b> y por ahora no fue aprobada.</p>` +
+      (motivo ? `<p>Motivo: ${escapeHtml(motivo)}</p>` : '') +
+      `<p>Puedes corregir la información y enviarla de nuevo desde la app.</p>`;
+  await sendEmail(
+    correo,
+    nombre,
+    aprobado ? 'Tu negocio fue aprobado en CG-FOOD' : 'Sobre tu solicitud de vendedor en CG-FOOD',
+    `<div style="font-family: Arial, sans-serif; max-width: 420px; margin: 0 auto; padding: 24px;">
+       <h2 style="color:#FF5A36;">CG-FOOD</h2><p>Hola ${escapeHtml(nombre)},</p>${cuerpo}
+     </div>`,
+    `Revisión de vendedor para ${correo}: ${aprobado ? 'aprobado' : 'rechazado'}`
+  );
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
+async function sendEmail(correo: string, nombre: string, subject: string, htmlContent: string, devLog: string): Promise<void> {
   const apiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_SENDER_EMAIL;
   const senderName = process.env.BREVO_SENDER_NAME || 'CG-FOOD';
@@ -17,7 +56,7 @@ export async function sendVerificationCodeEmail(correo: string, nombre: string, 
       throw new Error(`Faltan variables de entorno para enviar correos: ${faltantes.join(', ')}`);
     }
     // En desarrollo local: se imprime el código en la consola para poder seguir probando.
-    console.warn(`[email] Faltan ${faltantes.join(', ')}. Código de verificación para ${correo}: ${code}`);
+    console.warn(`[email] Faltan ${faltantes.join(', ')}. ${devLog}`);
     return;
   }
 
@@ -31,16 +70,8 @@ export async function sendVerificationCodeEmail(correo: string, nombre: string, 
     body: JSON.stringify({
       sender: { email: senderEmail, name: senderName },
       to: [{ email: correo, name: nombre }],
-      subject: `Tu código para entrar a CG-FOOD: ${code}`,
-      htmlContent: `
-        <div style="font-family: Arial, sans-serif; max-width: 420px; margin: 0 auto; padding: 24px;">
-          <h2 style="color:#FF5A36;">CG-FOOD</h2>
-          <p>Hola ${nombre},</p>
-          <p>Tu código de verificación es:</p>
-          <p style="font-size: 32px; font-weight: bold; letter-spacing: 4px; color:#1A1B25;">${code}</p>
-          <p>Este código expira en 10 minutos. Si tú no pediste este código, puedes ignorar este correo.</p>
-        </div>
-      `,
+      subject,
+      htmlContent,
     }),
   });
 

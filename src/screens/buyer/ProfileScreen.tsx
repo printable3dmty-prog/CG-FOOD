@@ -72,6 +72,9 @@ export default function ProfileScreen({ navigation }: Props) {
           { icon: 'card-outline', label: 'Métodos de pago' },
           { icon: 'help-circle-outline', label: 'Ayuda y soporte' },
           { icon: 'document-text-outline', label: 'Términos y condiciones', onPress: () => setVerTerminos(true) },
+          ...(user.esAdmin
+            ? [{ icon: 'shield-checkmark-outline', label: 'Solicitudes de vendedores', onPress: () => navigation.navigate('AdminVendors') }]
+            : []),
         ].map((item) => (
           <TouchableOpacity key={item.label} style={styles.menuItem} onPress={'onPress' in item ? item.onPress : undefined}>
             <Ionicons name={item.icon as any} size={20} color={colors.textSecondary} />

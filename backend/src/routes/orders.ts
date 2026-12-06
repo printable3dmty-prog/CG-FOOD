@@ -33,6 +33,11 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
   }
   const input = parsed.data;
 
+  const { rows: vendorRows } = await pool.query(`SELECT estado_aprobacion FROM vendors WHERE id = $1`, [input.vendorId]);
+  if (vendorRows.length === 0 || vendorRows[0].estado_aprobacion !== 'aprobado') {
+    return res.status(409).json({ error: 'Este negocio no está disponible por ahora.' });
+  }
+
   const productIds = input.items.map((i) => i.productId);
   const { rows: products } = await pool.query(
     `SELECT * FROM products WHERE id = ANY($1::uuid[]) AND vendor_id = $2`,

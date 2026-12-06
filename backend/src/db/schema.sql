@@ -89,3 +89,15 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;
 -- Momento en que el vendedor aceptó ser responsable de la higiene y salubridad de sus alimentos.
 ALTER TABLE vendors ADD COLUMN IF NOT EXISTS responsabilidad_aceptada_at TIMESTAMPTZ;
+
+-- Revisión de solicitudes de vendedor. Los negocios existentes quedan aprobados;
+-- los nuevos se crean en 'pendiente' (ver routes/vendors.ts).
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS estado_aprobacion TEXT NOT NULL DEFAULT 'aprobado'
+  CHECK (estado_aprobacion IN ('pendiente', 'aprobado', 'rechazado'));
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS motivo_rechazo TEXT;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS solicitado_at TIMESTAMPTZ;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS revisado_at TIMESTAMPTZ;
+-- RFC del vendedor (opcional). Define la tasa de retención de IVA/ISR.
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS rfc TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_orders_vendor_created ON orders(vendor_id, created_at);

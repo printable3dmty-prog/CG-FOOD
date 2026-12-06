@@ -26,7 +26,7 @@ function toProduct(p: ProductResponse): Product {
 }
 
 export async function listProductsForVendor(vendorId: string): Promise<Product[]> {
-  const data = await api.get<{ products: ProductResponse[] }>(`/products/vendor/${vendorId}`, { auth: false });
+  const data = await api.get<{ products: ProductResponse[] }>(`/products/vendor/${vendorId}`);
   return data.products.map(toProduct);
 }
 

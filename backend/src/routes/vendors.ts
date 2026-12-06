@@ -2,25 +2,144 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db/pool';
 import { requireAuth, AuthedRequest } from '../middleware/auth';
+import { calcularImpuestos, calcularImpuestosDirectos, METODOS_CON_RETENCION, RFC_REGEX, TASAS } from '../lib/taxes';
 
 const router = Router();
 
+// Zona horaria para agrupar ventas por día (Monterrey/CDMX comparten horario).
+const TZ = process.env.TZ_NEGOCIO || 'America/Mexico_City';
+
+// Solo los negocios aprobados aparecen para los compradores.
 router.get('/', async (_req, res) => {
-  const { rows } = await pool.query(`SELECT * FROM vendors ORDER BY created_at DESC`);
-  res.json({ vendors: rows.map(toPublicVendor) });
+  const { rows } = await pool.query(
+    `SELECT * FROM vendors WHERE estado_aprobacion = 'aprobado' ORDER BY created_at DESC`
+  );
+  res.json({ vendors: rows.map((r) => toPublicVendor(r)) });
 });
 
 router.get('/mine', requireAuth, async (req: AuthedRequest, res) => {
   const { rows } = await pool.query(`SELECT * FROM vendors WHERE owner_user_id = $1 LIMIT 1`, [req.userId]);
   if (rows.length === 0) return res.status(404).json({ error: 'Aún no tienes un negocio registrado.' });
-  res.json({ vendor: toPublicVendor(rows[0]) });
+  res.json({ vendor: toPublicVendor(rows[0], true) });
+});
+
+// Estadísticas del negocio del usuario: ventas por día, por día de la semana,
+// mejores compradores e impuestos del mes. Solo cuentan pedidos entregados.
+router.get('/mine/stats', requireAuth, async (req: AuthedRequest, res) => {
+  const { rows: vRows } = await pool.query(`SELECT id, rfc FROM vendors WHERE owner_user_id = $1 LIMIT 1`, [req.userId]);
+  if (vRows.length === 0) return res.status(404).json({ error: 'Aún no tienes un negocio registrado.' });
+  const vendorId = vRows[0].id;
+  const conRfc = !!vRows[0].rfc;
+
+  const [porDia, porDiaSemana, compradores, mes] = await Promise.all([
+    // Últimos 30 días, incluyendo los días sin ventas.
+    pool.query(
+      `WITH dias AS (
+         SELECT generate_series((now() AT TIME ZONE $2)::date - 29, (now() AT TIME ZONE $2)::date, '1 day')::date AS dia
+       )
+       SELECT to_char(d.dia, 'YYYY-MM-DD') AS fecha,
+              COALESCE(SUM(o.total), 0)::float AS total,
+              COUNT(o.id)::int AS pedidos
+       FROM dias d
+       LEFT JOIN orders o
+         ON o.vendor_id = $1 AND o.estado = 'entregado'
+        AND (o.created_at AT TIME ZONE $2)::date = d.dia
+       GROUP BY d.dia ORDER BY d.dia`,
+      [vendorId, TZ]
+    ),
+    // Últimos 90 días, agrupado por día de la semana (0 = domingo).
+    pool.query(
+      `SELECT EXTRACT(DOW FROM o.created_at AT TIME ZONE $2)::int AS dia,
+              SUM(o.total)::float AS total, COUNT(*)::int AS pedidos
+       FROM orders o
+       WHERE o.vendor_id = $1 AND o.estado = 'entregado' AND o.created_at > now() - interval '90 days'
+       GROUP BY 1`,
+      [vendorId, TZ]
+    ),
+    pool.query(
+      `SELECT u.nombre, COUNT(*)::int AS pedidos, SUM(o.total)::float AS total
+       FROM orders o JOIN users u ON u.id = o.buyer_id
+       WHERE o.vendor_id = $1 AND o.estado = 'entregado' AND o.created_at > now() - interval '90 days'
+       GROUP BY u.id, u.nombre
+       ORDER BY total DESC, pedidos DESC
+       LIMIT 5`,
+      [vendorId]
+    ),
+    // Mes en curso (las retenciones se declaran mensualmente), separado por método de pago.
+    pool.query(
+      `SELECT o.metodo_pago, SUM(o.total)::float AS total, COUNT(*)::int AS pedidos
+       FROM orders o
+       WHERE o.vendor_id = $1 AND o.estado = 'entregado'
+         AND date_trunc('month', o.created_at AT TIME ZONE $2) = date_trunc('month', now() AT TIME ZONE $2)
+       GROUP BY o.metodo_pago`,
+      [vendorId, TZ]
+    ),
+  ]);
+
+  const semana = Array.from({ length: 7 }, (_, dia) => {
+    const r = porDiaSemana.rows.find((x) => x.dia === dia);
+    return { dia, total: r?.total ?? 0, pedidos: r?.pedidos ?? 0 };
+  });
+
+  let totalRetenido = 0;
+  let totalACargo = 0;
+  const metodos = mes.rows.map((r) => {
+    const retiene = METODOS_CON_RETENCION.includes(r.metodo_pago);
+    const calc = retiene ? calcularImpuestos(r.total, conRfc) : calcularImpuestosDirectos(r.total);
+    if (retiene) totalRetenido += r.total;
+    else totalACargo += r.total;
+    return { metodoPago: r.metodo_pago, pedidos: r.pedidos, retieneCgfood: retiene, ...calc };
+  });
+  const ventasMes = mes.rows.reduce((s, r) => s + r.total, 0);
+  const pedidosMes = mes.rows.reduce((s, r) => s + r.pedidos, 0);
+
+  res.json({
+    stats: {
+      zonaHoraria: TZ,
+      ventasMes: { total: ventasMes, pedidos: pedidosMes, ticketPromedio: pedidosMes ? ventasMes / pedidosMes : 0 },
+      porDia: porDia.rows,
+      porDiaSemana: semana,
+      mejoresCompradores: compradores.rows,
+      impuestosMes: {
+        conRfc,
+        tasas: {
+          iva: conRfc ? TASAS.retencionIva.conRfc : TASAS.retencionIva.sinRfc,
+          isr: conRfc ? TASAS.retencionIsr.conRfc : TASAS.retencionIsr.sinRfc,
+        },
+        retenidoPorCgfood: calcularImpuestos(totalRetenido, conRfc),
+        aCargoDelVendedor: calcularImpuestosDirectos(totalACargo),
+        total: { ...calcularImpuestos(ventasMes, conRfc), total: ventasMes },
+        porMetodo: metodos,
+      },
+    },
+  });
+});
+
+// Reenviar la solicitud después de un rechazo.
+router.post('/mine/reenviar', requireAuth, async (req: AuthedRequest, res) => {
+  const { rows } = await pool.query(
+    `UPDATE vendors SET estado_aprobacion = 'pendiente', motivo_rechazo = NULL, solicitado_at = now(), revisado_at = NULL
+     WHERE owner_user_id = $1 AND estado_aprobacion = 'rechazado' RETURNING *`,
+    [req.userId]
+  );
+  if (rows.length === 0) return res.status(409).json({ error: 'Tu solicitud no está rechazada.' });
+  res.json({ vendor: toPublicVendor(rows[0], true) });
 });
 
 router.get('/:id', async (req, res) => {
-  const { rows } = await pool.query(`SELECT * FROM vendors WHERE id = $1`, [req.params.id]);
+  const { rows } = await pool.query(
+    `SELECT * FROM vendors WHERE id = $1 AND estado_aprobacion = 'aprobado'`,
+    [req.params.id]
+  );
   if (rows.length === 0) return res.status(404).json({ error: 'Vendedor no encontrado.' });
   res.json({ vendor: toPublicVendor(rows[0]) });
 });
+
+const rfcSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine((v) => v === '' || RFC_REGEX.test(v), 'RFC inválido. Revisa que tenga 12 o 13 caracteres.');
 
 const createVendorSchema = z.object({
   nombre: z.string().trim().min(1),
@@ -32,9 +151,11 @@ const createVendorSchema = z.object({
   // Declaración del vendedor de que es responsable de la higiene y salubridad de sus alimentos.
   // Opcional para no romper versiones anteriores de la app; las nuevas siempre la mandan en true.
   aceptaResponsabilidad: z.boolean().optional(),
+  rfc: rfcSchema.optional(),
 });
 
-// Crea el negocio del usuario autenticado (un usuario = un negocio, para esta primera versión).
+// Crea la solicitud de negocio del usuario (un usuario = un negocio). Queda en revisión
+// hasta que un administrador la apruebe; mientras tanto no aparece para los compradores.
 router.post('/', requireAuth, async (req: AuthedRequest, res) => {
   const parsed = createVendorSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -48,14 +169,16 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
 
   const v = parsed.data;
   const { rows } = await pool.query(
-    `INSERT INTO vendors (owner_user_id, nombre, tipo, categoria, ubicacion, emoji, color_fondo, responsabilidad_aceptada_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-    [req.userId, v.nombre, v.tipo, v.categoria, v.ubicacion, v.emoji, v.colorFondo, v.aceptaResponsabilidad ? new Date() : null]
+    `INSERT INTO vendors (owner_user_id, nombre, tipo, categoria, ubicacion, emoji, color_fondo,
+                          responsabilidad_aceptada_at, rfc, estado_aprobacion, solicitado_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pendiente',now()) RETURNING *`,
+    [req.userId, v.nombre, v.tipo, v.categoria, v.ubicacion, v.emoji, v.colorFondo,
+     v.aceptaResponsabilidad ? new Date() : null, v.rfc || null]
   );
 
   await pool.query(`UPDATE users SET rol = 'vendedor' WHERE id = $1`, [req.userId]);
 
-  res.status(201).json({ vendor: toPublicVendor(rows[0]) });
+  res.status(201).json({ vendor: toPublicVendor(rows[0], true) });
 });
 
 const updateVendorSchema = z.object({
@@ -63,33 +186,43 @@ const updateVendorSchema = z.object({
   categoria: z.string().trim().min(1).optional(),
   ubicacion: z.string().trim().min(1).optional(),
   abierto: z.boolean().optional(),
+  rfc: rfcSchema.optional(),
 });
+
+// Columnas que se pueden editar (lista fija: nunca se arma SQL con claves del usuario).
+const COLUMNAS_EDITABLES: Record<string, string> = {
+  nombre: 'nombre',
+  categoria: 'categoria',
+  ubicacion: 'ubicacion',
+  abierto: 'abierto',
+  rfc: 'rfc',
+};
 
 router.patch('/:id', requireAuth, async (req: AuthedRequest, res) => {
   const parsed = updateVendorSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'Datos inválidos.' });
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' });
 
   const owned = await pool.query(`SELECT id FROM vendors WHERE id = $1 AND owner_user_id = $2`, [req.params.id, req.userId]);
   if (owned.rows.length === 0) return res.status(403).json({ error: 'No puedes editar este negocio.' });
 
-  const fields = parsed.data;
   const sets: string[] = [];
   const values: any[] = [];
   let i = 1;
-  for (const [key, value] of Object.entries(fields)) {
-    const column = key === 'abierto' ? 'abierto' : key;
-    sets.push(`${column} = $${i++}`);
-    values.push(value);
+  for (const [key, value] of Object.entries(parsed.data)) {
+    if (value === undefined) continue;
+    sets.push(`${COLUMNAS_EDITABLES[key]} = $${i++}`);
+    values.push(key === 'rfc' ? value || null : value);
   }
   if (sets.length === 0) return res.status(400).json({ error: 'Nada que actualizar.' });
 
   values.push(req.params.id);
   const { rows } = await pool.query(`UPDATE vendors SET ${sets.join(', ')} WHERE id = $${i} RETURNING *`, values);
-  res.json({ vendor: toPublicVendor(rows[0]) });
+  res.json({ vendor: toPublicVendor(rows[0], true) });
 });
 
-function toPublicVendor(row: any) {
-  return {
+// privado = true solo para el dueño (incluye RFC y datos de la revisión).
+export function toPublicVendor(row: any, privado = false) {
+  const base = {
     id: row.id,
     ownerUserId: row.owner_user_id,
     nombre: row.nombre,
@@ -102,6 +235,14 @@ function toPublicVendor(row: any) {
     emoji: row.emoji,
     colorFondo: row.color_fondo,
     abierto: row.abierto,
+    estadoAprobacion: row.estado_aprobacion,
+  };
+  if (!privado) return base;
+  return {
+    ...base,
+    rfc: row.rfc ?? null,
+    motivoRechazo: row.motivo_rechazo ?? null,
+    solicitadoEn: row.solicitado_at ? new Date(row.solicitado_at).getTime() : null,
   };
 }
 

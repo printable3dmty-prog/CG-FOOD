@@ -1,35 +1,11 @@
 import { api } from '../lib/api';
-import { Vendor } from '../types';
+import { Vendor, VendorStats } from '../types';
 
-interface VendorResponse {
-  id: string;
-  ownerUserId: string | null;
-  nombre: string;
-  tipo: 'estudiante' | 'negocio';
-  categoria: string;
-  calificacion: number;
-  tiempoEntregaMin: number;
-  tiempoEntregaMax: number;
-  ubicacion: string;
-  emoji: string;
-  colorFondo: string;
-  abierto: boolean;
-}
+type VendorResponse = Vendor & { ownerUserId: string | null };
 
 function toVendor(v: VendorResponse): Vendor {
-  return {
-    id: v.id,
-    nombre: v.nombre,
-    tipo: v.tipo,
-    categoria: v.categoria,
-    calificacion: v.calificacion,
-    tiempoEntregaMin: v.tiempoEntregaMin,
-    tiempoEntregaMax: v.tiempoEntregaMax,
-    ubicacion: v.ubicacion,
-    emoji: v.emoji,
-    colorFondo: v.colorFondo,
-    abierto: v.abierto,
-  };
+  const { ownerUserId, ...vendor } = v;
+  return vendor;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
@@ -59,6 +35,7 @@ export interface CreateVendorInput {
   emoji?: string;
   colorFondo?: string;
   aceptaResponsabilidad: boolean;
+  rfc?: string;
 }
 
 export async function createVendor(input: CreateVendorInput): Promise<Vendor> {
@@ -66,7 +43,19 @@ export async function createVendor(input: CreateVendorInput): Promise<Vendor> {
   return toVendor(data.vendor);
 }
 
-export async function updateVendor(id: string, patch: Partial<{ nombre: string; categoria: string; ubicacion: string; abierto: boolean }>): Promise<Vendor> {
+export type VendorPatch = Partial<{ nombre: string; categoria: string; ubicacion: string; abierto: boolean; rfc: string }>;
+
+export async function updateVendor(id: string, patch: VendorPatch): Promise<Vendor> {
   const data = await api.patch<{ vendor: VendorResponse }>(`/vendors/${id}`, patch);
+  return toVendor(data.vendor);
+}
+
+export async function getMyStats(): Promise<VendorStats> {
+  const data = await api.get<{ stats: VendorStats }>('/vendors/mine/stats');
+  return data.stats;
+}
+
+export async function reenviarSolicitud(): Promise<Vendor> {
+  const data = await api.post<{ vendor: VendorResponse }>('/vendors/mine/reenviar');
   return toVendor(data.vendor);
 }

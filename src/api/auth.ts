@@ -8,10 +8,11 @@ interface UserResponse {
   correo: string;
   rol: 'comprador' | 'vendedor';
   avatarColor: string;
+  esAdmin?: boolean;
 }
 
 function toUser(u: UserResponse): User {
-  return { id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol, avatarColor: u.avatarColor };
+  return { id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol, avatarColor: u.avatarColor, esAdmin: !!u.esAdmin };
 }
 
 export async function requestCode(nombre: string, correo: string): Promise<void> {
