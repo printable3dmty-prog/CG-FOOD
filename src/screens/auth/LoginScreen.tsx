@@ -13,7 +13,7 @@ import { colors, radius, spacing, fontSize } from '../../theme/theme';
 import Button from '../../components/Button';
 import { useAuth, UNIVERSITY_EMAIL_DOMAIN } from '../../context/AuthContext';
 import AcceptCheckbox from '../../components/AcceptCheckbox';
-import TermsModal from '../../components/TermsModal';
+import TermsModal, { DocumentoLegal } from '../../components/TermsModal';
 
 export default function LoginScreen() {
   const { requestCode, verifyCode, isLoading, error } = useAuth();
@@ -22,7 +22,7 @@ export default function LoginScreen() {
   const [correo, setCorreo] = useState('');
   const [code, setCode] = useState('');
   const [aceptaTerminos, setAceptaTerminos] = useState(false);
-  const [verTerminos, setVerTerminos] = useState(false);
+  const [verDoc, setVerDoc] = useState<DocumentoLegal | null>(null);
 
   const handleRequestCode = async () => {
     const ok = await requestCode(nombre, correo);
@@ -79,7 +79,9 @@ export default function LoginScreen() {
               onToggle={() => setAceptaTerminos((v) => !v)}
               label="Acepto los"
               linkLabel="términos y condiciones de uso"
-              onPressLink={() => setVerTerminos(true)}
+              onPressLink={() => setVerDoc('terminos')}
+              link2Label="aviso de privacidad"
+              onPressLink2={() => setVerDoc('privacidad')}
             />
 
             {error && <Text style={styles.error}>{error}</Text>}
@@ -125,7 +127,7 @@ export default function LoginScreen() {
           Tu correo se usa únicamente para verificar tu pertenencia al campus.
         </Text>
       </ScrollView>
-      <TermsModal visible={verTerminos} onClose={() => setVerTerminos(false)} />
+      <TermsModal visible={verDoc !== null} documento={verDoc ?? 'terminos'} onClose={() => setVerDoc(null)} />
     </KeyboardAvoidingView>
   );
 }

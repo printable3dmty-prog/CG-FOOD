@@ -92,7 +92,7 @@ export default function SellerOrderDetailScreen({ route, navigation }: Props) {
       <View style={[styles.card, shadow.card]}>
         <Text style={styles.cardTitle}>Entrega</Text>
         <Text style={styles.meta}>📍 {order.puntoEntrega}</Text>
-        <Text style={styles.meta}>{order.metodoPago === 'efectivo' ? '💵 Pago en efectivo' : '🏦 Pago por transferencia'}</Text>
+        <Text style={styles.meta}>{order.metodoPago === 'efectivo' ? '💵 Pago en efectivo' : order.metodoPago === 'mercadopago' ? '✅ Pagado en línea (Mercado Pago)' : '🏦 Pago por transferencia'}</Text>
         {order.notas && <Text style={styles.meta}>📝 {order.notas}</Text>}
       </View>
 

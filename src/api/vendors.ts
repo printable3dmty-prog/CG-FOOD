@@ -43,7 +43,7 @@ export async function createVendor(input: CreateVendorInput): Promise<Vendor> {
   return toVendor(data.vendor);
 }
 
-export type VendorPatch = Partial<{ nombre: string; categoria: string; ubicacion: string; abierto: boolean; rfc: string }>;
+export type VendorPatch = Partial<{ nombre: string; categoria: string; ubicacion: string; abierto: boolean; rfc: string; clabe: string; titularCuenta: string }>;
 
 export async function updateVendor(id: string, patch: VendorPatch): Promise<Vendor> {
   const data = await api.patch<{ vendor: VendorResponse }>(`/vendors/${id}`, patch);

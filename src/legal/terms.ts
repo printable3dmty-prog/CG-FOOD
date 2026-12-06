@@ -2,7 +2,7 @@
 // Si cambias el contenido, sube TERMS_VERSION: el backend guarda qué versión aceptó cada usuario.
 // IMPORTANTE: este texto es una base; debe revisarlo un abogado antes del lanzamiento.
 
-export const TERMS_VERSION = '2026-12-06';
+export const TERMS_VERSION = '2026-12-06.2';
 
 export interface TermsSection {
   titulo: string;
@@ -33,17 +33,17 @@ export const TERMS_SECTIONS: TermsSection[] = [
   {
     titulo: '5. Pagos',
     texto:
-      'Los pagos en línea dentro de la app se procesan a través de Mercado Pago. CG-FOOD no almacena los datos de tus tarjetas; esa información la maneja directamente Mercado Pago, conforme a sus propios términos y aviso de privacidad. Cuando comprador y vendedor acuerden pagar en efectivo o por transferencia directa, el pago se realiza directamente entre ellos, fuera de la plataforma, y CG-FOOD no interviene en él.\n\nCG-FOOD podrá cobrar una comisión por el uso de la plataforma, la cual se informará antes de que se aplique.',
+      'Los pagos en línea dentro de la app se procesan a través de Mercado Pago. CG-FOOD no almacena los datos de tus tarjetas; esa información la maneja directamente Mercado Pago, conforme a sus propios términos y aviso de privacidad. El vendedor recibe el pedido hasta que Mercado Pago confirma el pago. Cuando comprador y vendedor acuerden pagar en efectivo o por transferencia directa, el pago se realiza directamente entre ellos, fuera de la plataforma, y CG-FOOD no interviene en él.\n\nPara los vendedores: CG-FOOD cobra por cuenta del vendedor los pedidos pagados en línea. De cada pedido entregado se descuenta una comisión de CG-FOOD del 5% sobre el total, así como el IVA y el ISR que la ley obliga a retener a las plataformas digitales. El saldo restante se transfiere a la CLABE que el vendedor registre en su panel, en cuanto acumule $300 MXN o, si no los alcanza, cada lunes por lo entregado la semana anterior. Las transferencias pueden tardar hasta 2 días hábiles en reflejarse. Si la CLABE es incorrecta o la transferencia es rechazada, el saldo se conserva para la siguiente. Los pedidos en efectivo o transferencia directa no generan comisión.',
   },
   {
     titulo: '6. Cancelaciones y reembolsos',
     texto:
-      'Las cancelaciones, devoluciones y reembolsos se acuerdan entre comprador y vendedor. Para pagos hechos con Mercado Pago, también aplican sus políticas de devolución y disputas. CG-FOOD puede ayudar a comunicar a las partes, pero no está obligado a realizar reembolsos por productos de terceros.',
+      'Las cancelaciones, devoluciones y reembolsos se acuerdan entre comprador y vendedor. Si un pedido pagado en línea se cancela antes de entregarse, CG-FOOD devuelve el pago al comprador a través de Mercado Pago. Para pagos hechos con Mercado Pago, también aplican sus políticas de devolución y disputas. CG-FOOD puede ayudar a comunicar a las partes, pero no está obligado a realizar reembolsos por productos de terceros.',
   },
   {
     titulo: '7. Datos personales',
     texto:
-      'Usamos tu nombre y correo institucional para verificar que perteneces a la comunidad universitaria, operar tu cuenta y coordinar tus pedidos. El nombre del comprador se comparte con el vendedor para entregar el pedido. Los detalles se encuentran en nuestro aviso de privacidad.',
+      'Usamos tu nombre y correo institucional para verificar que perteneces a la comunidad universitaria, operar tu cuenta y coordinar tus pedidos. El nombre del comprador se comparte con el vendedor para entregar el pedido. El tratamiento de tus datos se rige por el aviso de privacidad de CG-FOOD, que forma parte de estos términos y puedes consultar en la app.',
   },
   {
     titulo: '8. Limitación de responsabilidad',

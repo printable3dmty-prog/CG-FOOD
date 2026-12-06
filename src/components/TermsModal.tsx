@@ -4,25 +4,36 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing, fontSize } from '../theme/theme';
 import { TERMS_SECTIONS, TERMS_VERSION } from '../legal/terms';
+import { PRIVACY_SECTIONS, PRIVACY_VERSION } from '../legal/privacy';
+
+export type DocumentoLegal = 'terminos' | 'privacidad';
+
+const DOCUMENTOS = {
+  terminos: { titulo: 'Términos y condiciones', version: TERMS_VERSION, secciones: TERMS_SECTIONS },
+  privacidad: { titulo: 'Aviso de privacidad', version: PRIVACY_VERSION, secciones: PRIVACY_SECTIONS },
+};
 
 interface Props {
   visible: boolean;
   onClose: () => void;
+  documento?: DocumentoLegal;
 }
 
-export default function TermsModal({ visible, onClose }: Props) {
+// Muestra los términos y condiciones o el aviso de privacidad.
+export default function TermsModal({ visible, onClose, documento = 'terminos' }: Props) {
+  const doc = DOCUMENTOS[documento];
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Términos y condiciones</Text>
+          <Text style={styles.title}>{doc.titulo}</Text>
           <TouchableOpacity onPress={onClose} accessibilityLabel="Cerrar" hitSlop={12}>
             <Ionicons name="close" size={26} color={colors.textPrimary} />
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.version}>Versión {TERMS_VERSION}</Text>
-          {TERMS_SECTIONS.map((s) => (
+          <Text style={styles.version}>Versión {doc.version}</Text>
+          {doc.secciones.map((s) => (
             <View key={s.titulo} style={styles.section}>
               <Text style={styles.sectionTitle}>{s.titulo}</Text>
               <Text style={styles.sectionText}>{s.texto}</Text>

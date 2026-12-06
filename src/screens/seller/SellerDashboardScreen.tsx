@@ -12,6 +12,7 @@ import * as productsApi from '../../api/products';
 import * as vendorsApi from '../../api/vendors';
 import ApprovalBanner from '../../components/ApprovalBanner';
 import TaxCard from '../../components/TaxCard';
+import PayoutsCard from '../../components/PayoutsCard';
 import ColumnChart, { ColumnDatum } from '../../components/charts/ColumnChart';
 import RankedBars from '../../components/charts/RankedBars';
 import { Order, Product, VendorStats } from '../../types';
@@ -85,7 +86,7 @@ export default function SellerDashboardScreen({ navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [myVendor?.id, myVendor?.rfc])
+    }, [myVendor?.id, myVendor?.rfc, myVendor?.clabe])
   );
 
   const pendientes = orders.filter((o) => o.estado === 'pendiente' || o.estado === 'confirmado' || o.estado === 'preparando');
@@ -201,6 +202,17 @@ export default function SellerDashboardScreen({ navigation }: Props) {
               }))}
               formatValue={money}
               emptyText="Aún no hay compradores con pedidos entregados."
+            />
+          </View>
+
+          <View style={[styles.card, shadow.card]}>
+            <Text style={styles.cardTitle}>Tus pagos en línea</Text>
+            <Text style={styles.cardSubtitle}>Lo que cobra CG-FOOD por ti con Mercado Pago</Text>
+            <PayoutsCard
+              pagos={stats.pagos}
+              clabe={vendor?.clabe}
+              titular={vendor?.titularCuenta}
+              onGuardarCuenta={(clabe, titularCuenta) => updateMyVendor({ clabe, titularCuenta })}
             />
           </View>
 

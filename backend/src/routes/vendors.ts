@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { pool } from '../db/pool';
 import { requireAuth, AuthedRequest } from '../middleware/auth';
 import { calcularImpuestos, calcularImpuestosDirectos, METODOS_CON_RETENCION, RFC_REGEX, TASAS } from '../lib/taxes';
+import { esClabeValida, enmascararClabe } from '../lib/clabe';
+import { COMISION, UMBRAL_LIQUIDACION, saldoPorLiquidar } from '../lib/liquidaciones';
 
 const router = Router();
 
@@ -26,12 +28,12 @@ router.get('/mine', requireAuth, async (req: AuthedRequest, res) => {
 // Estadísticas del negocio del usuario: ventas por día, por día de la semana,
 // mejores compradores e impuestos del mes. Solo cuentan pedidos entregados.
 router.get('/mine/stats', requireAuth, async (req: AuthedRequest, res) => {
-  const { rows: vRows } = await pool.query(`SELECT id, rfc FROM vendors WHERE owner_user_id = $1 LIMIT 1`, [req.userId]);
+  const { rows: vRows } = await pool.query(`SELECT id, rfc, clabe FROM vendors WHERE owner_user_id = $1 LIMIT 1`, [req.userId]);
   if (vRows.length === 0) return res.status(404).json({ error: 'Aún no tienes un negocio registrado.' });
   const vendorId = vRows[0].id;
   const conRfc = !!vRows[0].rfc;
 
-  const [porDia, porDiaSemana, compradores, mes] = await Promise.all([
+  const [porDia, porDiaSemana, compradores, mes, saldo, liquidaciones] = await Promise.all([
     // Últimos 30 días, incluyendo los días sin ventas.
     pool.query(
       `WITH dias AS (
@@ -74,6 +76,12 @@ router.get('/mine/stats', requireAuth, async (req: AuthedRequest, res) => {
        GROUP BY o.metodo_pago`,
       [vendorId, TZ]
     ),
+    saldoPorLiquidar(vendorId),
+    pool.query(
+      `SELECT id, monto::float AS monto, estado, motivo, referencia, created_at, pagada_at
+       FROM liquidaciones WHERE vendor_id = $1 ORDER BY created_at DESC LIMIT 5`,
+      [vendorId]
+    ),
   ]);
 
   const semana = Array.from({ length: 7 }, (_, dia) => {
@@ -96,6 +104,22 @@ router.get('/mine/stats', requireAuth, async (req: AuthedRequest, res) => {
   res.json({
     stats: {
       zonaHoraria: TZ,
+      pagos: {
+        tieneClabe: !!vRows[0].clabe,
+        saldoPorLiquidar: saldo.saldo,
+        pedidosPorLiquidar: saldo.pedidos,
+        umbral: UMBRAL_LIQUIDACION,
+        comisionPorcentaje: COMISION * 100,
+        liquidaciones: liquidaciones.rows.map((l) => ({
+          id: l.id,
+          monto: l.monto,
+          estado: l.estado,
+          motivo: l.motivo,
+          referencia: l.referencia,
+          creadaEn: new Date(l.created_at).getTime(),
+          pagadaEn: l.pagada_at ? new Date(l.pagada_at).getTime() : null,
+        })),
+      },
       ventasMes: { total: ventasMes, pedidos: pedidosMes, ticketPromedio: pedidosMes ? ventasMes / pedidosMes : 0 },
       porDia: porDia.rows,
       porDiaSemana: semana,
@@ -187,6 +211,12 @@ const updateVendorSchema = z.object({
   ubicacion: z.string().trim().min(1).optional(),
   abierto: z.boolean().optional(),
   rfc: rfcSchema.optional(),
+  clabe: z
+    .string()
+    .trim()
+    .refine((v) => esClabeValida(v), 'CLABE inválida: deben ser 18 dígitos y el último es de verificación.')
+    .optional(),
+  titularCuenta: z.string().trim().min(3, 'Escribe el nombre del titular de la cuenta.').max(120).optional(),
 });
 
 // Columnas que se pueden editar (lista fija: nunca se arma SQL con claves del usuario).
@@ -196,6 +226,8 @@ const COLUMNAS_EDITABLES: Record<string, string> = {
   ubicacion: 'ubicacion',
   abierto: 'abierto',
   rfc: 'rfc',
+  clabe: 'clabe',
+  titularCuenta: 'titular_cuenta',
 };
 
 router.patch('/:id', requireAuth, async (req: AuthedRequest, res) => {
@@ -242,6 +274,8 @@ export function toPublicVendor(row: any, privado = false) {
     ...base,
     rfc: row.rfc ?? null,
     motivoRechazo: row.motivo_rechazo ?? null,
+    clabe: enmascararClabe(row.clabe),
+    titularCuenta: row.titular_cuenta ?? null,
     solicitadoEn: row.solicitado_at ? new Date(row.solicitado_at).getTime() : null,
   };
 }

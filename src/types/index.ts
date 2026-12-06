@@ -47,6 +47,8 @@ export interface Vendor {
   rfc?: string | null;
   motivoRechazo?: string | null;
   solicitadoEn?: number | null;
+  clabe?: string | null; // enmascarada: "•••• 1234"
+  titularCuenta?: string | null;
 }
 
 export type EstadoAprobacion = 'pendiente' | 'aprobado' | 'rechazado';
@@ -74,9 +76,24 @@ export interface Order {
   total: number;
   estado: OrderStatus;
   puntoEntrega: string;
-  metodoPago: 'efectivo' | 'transferencia';
+  metodoPago: MetodoPago;
+  pagoEstado: PagoEstado;
+  checkoutUrl?: string | null; // solo mientras el pago en línea está pendiente
   creadoEn: number;
   notas?: string;
+}
+
+export type MetodoPago = 'efectivo' | 'transferencia' | 'mercadopago';
+export type PagoEstado = 'no_aplica' | 'pendiente' | 'aprobado' | 'rechazado' | 'reembolso_pendiente' | 'reembolsado';
+
+export interface Liquidacion {
+  id: string;
+  monto: number;
+  estado: 'pendiente' | 'pagada' | 'fallida';
+  motivo: 'umbral' | 'semanal';
+  referencia: string | null;
+  creadaEn: number;
+  pagadaEn: number | null;
 }
 
 export interface CalculoImpuestos {
@@ -103,5 +120,13 @@ export interface VendorStats {
     aCargoDelVendedor: CalculoImpuestos;
     total: CalculoImpuestos;
     porMetodo: (CalculoImpuestos & { metodoPago: string; pedidos: number; retieneCgfood: boolean })[];
+  };
+  pagos: {
+    tieneClabe: boolean;
+    saldoPorLiquidar: number;
+    pedidosPorLiquidar: number;
+    umbral: number;
+    comisionPorcentaje: number;
+    liquidaciones: Liquidacion[];
   };
 }

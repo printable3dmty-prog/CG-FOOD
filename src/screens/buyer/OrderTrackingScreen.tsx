@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize, shadow, statusColors, statusLabels } from '../../theme/theme';
@@ -61,14 +61,50 @@ export default function OrderTrackingScreen({ route, navigation }: Props) {
   }
 
   const stepIndex = STEPS.indexOf(order.estado);
+  const esperandoPago = order.pagoEstado === 'pendiente';
+  const pagoRechazado = order.pagoEstado === 'rechazado';
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
-      <View style={styles.successBanner}>
-        <Ionicons name="checkmark-circle" size={40} color={colors.accent} />
-        <Text style={styles.successTitle}>¡Pedido enviado!</Text>
-        <Text style={styles.successSubtitle}>{order.vendorNombre} está preparando tu pedido</Text>
-      </View>
+      {esperandoPago ? (
+        <View style={[styles.payCard, shadow.card]}>
+          <Ionicons name="time-outline" size={36} color={colors.primary} />
+          <Text style={styles.successTitle}>Esperando tu pago</Text>
+          <Text style={styles.payCardText}>
+            Termina el pago en Mercado Pago. En cuanto se confirme, {order.vendorNombre} recibirá tu pedido. Esta pantalla se actualiza sola.
+          </Text>
+          {order.checkoutUrl && (
+            <Button
+              label="Ir a pagar"
+              onPress={() => Linking.openURL(order.checkoutUrl!).catch(() => {})}
+              style={{ marginTop: spacing.md, alignSelf: 'stretch' }}
+            />
+          )}
+        </View>
+      ) : pagoRechazado ? (
+        <View style={[styles.payCard, shadow.card]}>
+          <Ionicons name="close-circle" size={36} color={colors.danger} />
+          <Text style={styles.successTitle}>El pago no se completó</Text>
+          <Text style={styles.payCardText}>No se hizo ningún cargo y el pedido se canceló. Puedes volver a pedir y elegir otro método de pago.</Text>
+        </View>
+      ) : (
+        <View style={styles.successBanner}>
+          <Ionicons name="checkmark-circle" size={40} color={colors.accent} />
+          <Text style={styles.successTitle}>¡Pedido enviado!</Text>
+          <Text style={styles.successSubtitle}>{order.vendorNombre} está preparando tu pedido</Text>
+        </View>
+      )}
+
+      {(order.pagoEstado === 'reembolso_pendiente' || order.pagoEstado === 'reembolsado') && (
+        <View style={styles.refundNote}>
+          <Ionicons name="return-down-back-outline" size={16} color={colors.textPrimary} />
+          <Text style={styles.refundText}>
+            {order.pagoEstado === 'reembolsado'
+              ? 'Te devolvimos el pago a tu método de Mercado Pago.'
+              : 'El pedido se canceló. Estamos procesando la devolución de tu pago en Mercado Pago.'}
+          </Text>
+        </View>
+      )}
 
       <View style={[styles.stepsCard, shadow.card]}>
         {STEPS.map((step, index) => {
@@ -118,8 +154,18 @@ export default function OrderTrackingScreen({ route, navigation }: Props) {
           <Text style={styles.detailMeta}>Recoger en {order.puntoEntrega}</Text>
         </View>
         <View style={styles.detailRow}>
-          <Ionicons name={order.metodoPago === 'efectivo' ? 'cash-outline' : 'card-outline'} size={14} color={colors.textSecondary} />
-          <Text style={styles.detailMeta}>{order.metodoPago === 'efectivo' ? 'Pago en efectivo' : 'Pago por transferencia'}</Text>
+          <Ionicons
+            name={order.metodoPago === 'efectivo' ? 'cash-outline' : order.metodoPago === 'mercadopago' ? 'shield-checkmark-outline' : 'card-outline'}
+            size={14}
+            color={colors.textSecondary}
+          />
+          <Text style={styles.detailMeta}>
+            {order.metodoPago === 'efectivo'
+              ? 'Pago en efectivo'
+              : order.metodoPago === 'mercadopago'
+                ? order.pagoEstado === 'aprobado' ? 'Pagado en línea (Mercado Pago)' : 'Pago en línea (Mercado Pago)'
+                : 'Pago por transferencia'}
+          </Text>
         </View>
       </View>
 
@@ -137,6 +183,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   successBanner: { alignItems: 'center', marginBottom: spacing.lg },
+  payCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, alignItems: 'center', marginBottom: spacing.lg },
+  payCardText: { fontSize: fontSize.sm, color: colors.textSecondary, textAlign: 'center', marginTop: 4, lineHeight: 20 },
+  refundNote: { flexDirection: 'row', gap: 8, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md, borderWidth: 1, borderColor: colors.border },
+  refundText: { flex: 1, fontSize: fontSize.xs, color: colors.textPrimary, lineHeight: 17 },
   successTitle: { fontSize: fontSize.lg, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.sm },
   successSubtitle: { fontSize: fontSize.sm, color: colors.textSecondary, marginTop: 2 },
   stepsCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.md },

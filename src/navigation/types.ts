@@ -6,6 +6,7 @@ export type BuyerStackParamList = {
   OrderTracking: { orderId: string };
   CreateVendor: undefined;
   AdminVendors: undefined;
+  AdminPayouts: undefined;
 };
 
 export type BuyerTabParamList = {
