@@ -10,6 +10,9 @@ const router = Router();
 
 const UNIVERSITY_EMAIL_DOMAIN = (process.env.UNIVERSITY_EMAIL_DOMAIN || '@estudiantes.uni.edu.mx').toLowerCase();
 
+// Máximo de códigos que se pueden pedir por correo en una ventana de 24 horas.
+const MAX_CODES_PER_DAY = 3;
+
 const requestCodeSchema = z.object({
   nombre: z.string().trim().min(1, 'Escribe tu nombre completo.'),
   correo: z.string().trim().toLowerCase().email('Correo inválido.'),
@@ -24,6 +27,16 @@ router.post('/request-code', async (req, res) => {
 
   if (!correo.endsWith(UNIVERSITY_EMAIL_DOMAIN)) {
     return res.status(400).json({ error: `Usa tu correo institucional (termina en ${UNIVERSITY_EMAIL_DOMAIN}).` });
+  }
+
+  const { rows: recent } = await pool.query(
+    `SELECT COUNT(*)::int AS total FROM email_codes WHERE correo = $1 AND created_at > now() - interval '24 hours'`,
+    [correo]
+  );
+  if (recent[0].total >= MAX_CODES_PER_DAY) {
+    return res.status(429).json({
+      error: `Ya pediste ${MAX_CODES_PER_DAY} códigos hoy. Intenta de nuevo mañana o usa el último código que te llegó.`,
+    });
   }
 
   const code = generateSixDigitCode();
