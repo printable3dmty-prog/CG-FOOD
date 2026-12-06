@@ -1,0 +1,79 @@
+import React from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Vendor } from '../types';
+import { colors, radius, spacing, fontSize, shadow } from '../theme/theme';
+
+export default function VendorCard({ vendor, onPress }: { vendor: Vendor; onPress: () => void }) {
+  return (
+    <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={[styles.card, shadow.card]}>
+      <View style={[styles.emojiWrap, { backgroundColor: vendor.colorFondo }]}>
+        <Text style={styles.emoji}>{vendor.emoji}</Text>
+        {!vendor.abierto && (
+          <View style={styles.closedOverlay}>
+            <Text style={styles.closedText}>Cerrado</Text>
+          </View>
+        )}
+      </View>
+      <View style={styles.info}>
+        <Text style={styles.nombre} numberOfLines={1}>{vendor.nombre}</Text>
+        <Text style={styles.categoria} numberOfLines={1}>{vendor.categoria} · {vendor.ubicacion}</Text>
+        <View style={styles.metaRow}>
+          <View style={styles.metaItem}>
+            <Ionicons name="star" size={13} color={colors.warning} />
+            <Text style={styles.metaText}>{vendor.calificacion.toFixed(1)}</Text>
+          </View>
+          <View style={styles.metaItem}>
+            <Ionicons name="time-outline" size={13} color={colors.textSecondary} />
+            <Text style={styles.metaText}>{vendor.tiempoEntregaMin}-{vendor.tiempoEntregaMax} min</Text>
+          </View>
+          {vendor.tipo === 'estudiante' && (
+            <View style={styles.tag}>
+              <Text style={styles.tagText}>Estudiante</Text>
+            </View>
+          )}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  emojiWrap: {
+    width: 76,
+    height: 76,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+    overflow: 'hidden',
+  },
+  emoji: { fontSize: 34 },
+  closedOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.overlay,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closedText: { color: colors.white, fontSize: fontSize.xs, fontWeight: '700' },
+  info: { flex: 1, justifyContent: 'center' },
+  nombre: { fontSize: fontSize.md, fontWeight: '700', color: colors.textPrimary },
+  categoria: { fontSize: fontSize.sm, color: colors.textSecondary, marginTop: 2 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 12 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: { fontSize: fontSize.xs, color: colors.textSecondary, fontWeight: '600' },
+  tag: {
+    backgroundColor: colors.accent + '20',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+  tagText: { fontSize: 10, fontWeight: '700', color: colors.accent },
+});
