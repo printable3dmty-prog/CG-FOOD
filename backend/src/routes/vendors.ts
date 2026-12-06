@@ -231,6 +231,11 @@ const updateVendorSchema = z.object({
     .refine((v) => esClabeValida(v), 'CLABE inválida: deben ser 18 dígitos y el último es de verificación.')
     .optional(),
   titularCuenta: z.string().trim().min(3, 'Escribe el nombre del titular de la cuenta.').max(120).optional(),
+  // Pin en el mapa; null lo quita.
+  coordenadas: z
+    .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+    .nullable()
+    .optional(),
 });
 
 // Columnas que se pueden editar (lista fija: nunca se arma SQL con claves del usuario).
@@ -256,6 +261,12 @@ router.patch('/:id', requireAuth, async (req: AuthedRequest, res) => {
   let i = 1;
   for (const [key, value] of Object.entries(parsed.data)) {
     if (value === undefined) continue;
+    if (key === 'coordenadas') {
+      const c = value as { lat: number; lng: number } | null;
+      sets.push(`lat = $${i++}`, `lng = $${i++}`, `ubicacion_actualizada_at = now()`);
+      values.push(c?.lat ?? null, c?.lng ?? null);
+      continue;
+    }
     sets.push(`${COLUMNAS_EDITABLES[key]} = $${i++}`);
     values.push(key === 'rfc' ? value || null : value);
   }
@@ -282,6 +293,8 @@ export function toPublicVendor(row: any, privado = false) {
     colorFondo: row.color_fondo,
     abierto: row.abierto,
     estadoAprobacion: row.estado_aprobacion,
+    coordenadas: row.lat != null && row.lng != null ? { lat: Number(row.lat), lng: Number(row.lng) } : null,
+    ubicacionActualizadaEn: row.ubicacion_actualizada_at ? new Date(row.ubicacion_actualizada_at).getTime() : null,
   };
   if (!privado) return base;
   return {

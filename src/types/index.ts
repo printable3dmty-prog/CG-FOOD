@@ -43,6 +43,8 @@ export interface Vendor {
   colorFondo: string;
   abierto: boolean;
   estadoAprobacion: EstadoAprobacion;
+  coordenadas?: { lat: number; lng: number } | null; // pin en el mapa
+  ubicacionActualizadaEn?: number | null;
   // Solo vienen en el negocio propio (/vendors/mine):
   rfc?: string | null;
   motivoRechazo?: string | null;

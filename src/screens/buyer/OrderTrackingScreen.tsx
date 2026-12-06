@@ -5,7 +5,9 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize, shadow, statusColors, statusLabels } from '../../theme/theme';
 import Button from '../../components/Button';
 import * as ordersApi from '../../api/orders';
-import { Order, OrderStatus } from '../../types';
+import * as vendorsApi from '../../api/vendors';
+import { abrirComoLlegar } from '../../lib/mapas';
+import { Order, OrderStatus, Vendor } from '../../types';
 import { BuyerStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<BuyerStackParamList, 'OrderTracking'>;
@@ -17,6 +19,13 @@ export default function OrderTrackingScreen({ route, navigation }: Props) {
   const { orderId } = route.params;
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
+  const [vendor, setVendor] = useState<Vendor | null>(null);
+
+  // Ubicación del vendedor para el botón "Cómo llegar" (puede cambiarla en cualquier momento).
+  useEffect(() => {
+    if (!order?.vendorId) return;
+    vendorsApi.getVendor(order.vendorId).then(setVendor).catch(() => {});
+  }, [order?.vendorId, order?.estado]);
 
   // El vendedor avanza el estado desde su propia app; aquí solo lo consultamos
   // cada pocos segundos para reflejarlo sin que el comprador tenga que refrescar.
@@ -168,6 +177,14 @@ export default function OrderTrackingScreen({ route, navigation }: Props) {
           </Text>
         </View>
       </View>
+
+      {vendor?.coordenadas && order.estado !== 'entregado' && order.estado !== 'cancelado' && (
+        <Button
+          label={`Cómo llegar con ${order.vendorNombre}`}
+          onPress={() => abrirComoLlegar(vendor.coordenadas!)}
+          style={{ marginTop: spacing.lg }}
+        />
+      )}
 
       <Button
         label="Volver al inicio"

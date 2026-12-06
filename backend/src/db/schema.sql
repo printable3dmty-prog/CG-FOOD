@@ -142,3 +142,8 @@ CREATE INDEX IF NOT EXISTS idx_liquidaciones_vendor ON liquidaciones(vendor_id, 
 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS liquidacion_id UUID REFERENCES liquidaciones(id);
 CREATE INDEX IF NOT EXISTS idx_orders_por_liquidar ON orders(vendor_id) WHERE liquidacion_id IS NULL AND neto_vendedor IS NOT NULL;
+
+-- Ubicación del vendedor en el mapa (pin). La puede cambiar cuando quiera.
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS ubicacion_actualizada_at TIMESTAMPTZ;

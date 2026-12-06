@@ -6,12 +6,16 @@ import Button from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
 import TermsModal, { DocumentoLegal } from '../../components/TermsModal';
 import { useVendors } from '../../context/VendorsContext';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { SellerStackParamList } from '../../navigation/types';
 
 export default function SellerProfileScreen() {
   const { user, logout, switchRole } = useAuth();
   const [verDoc, setVerDoc] = useState<DocumentoLegal | null>(null);
   const { myVendor, updateMyVendor } = useVendors();
   const [togglingOpen, setTogglingOpen] = useState(false);
+  const navigation = useNavigation<NativeStackNavigationProp<SellerStackParamList>>();
 
   if (!user) return null;
 
@@ -68,6 +72,7 @@ export default function SellerProfileScreen() {
 
       <View style={styles.menuGroup}>
         {[
+          { icon: 'map-outline', label: 'Mi ubicación en el mapa', onPress: () => navigation.navigate('SellerLocation') },
           { icon: 'storefront-outline', label: 'Información del negocio' },
           { icon: 'time-outline', label: 'Horarios de atención' },
           { icon: 'cash-outline', label: 'Métodos de pago que acepto' },
