@@ -7,7 +7,7 @@ export interface Coordenadas {
 
 // Centro del mapa cuando el vendedor todavía no pone su pin y no se pudo leer el GPS.
 // Cámbialo por el centro de tu campus.
-export const CENTRO_CAMPUS: Coordenadas = { lat: 19.4326, lng: -99.1332 };
+export const CENTRO_CAMPUS: Coordenadas = { lat: 25.724979, lng: -100.313305 };
 
 // Abre Google Maps (la app si está instalada, si no el navegador) con la ruta caminando
 // desde donde está el comprador hasta el vendedor.
