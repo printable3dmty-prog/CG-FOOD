@@ -5,6 +5,7 @@ import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import Button from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
 import TermsModal, { DocumentoLegal } from '../../components/TermsModal';
+import UpdateMenuItem from '../../components/UpdateMenuItem';
 import { useVendors } from '../../context/VendorsContext';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -86,6 +87,7 @@ export default function SellerProfileScreen() {
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </TouchableOpacity>
         ))}
+        <UpdateMenuItem />
       </View>
 
       <Button label="Cerrar sesión" variant="outline" onPress={logout} style={{ marginTop: spacing.xl }} />

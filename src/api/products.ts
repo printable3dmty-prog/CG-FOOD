@@ -10,6 +10,7 @@ interface ProductResponse {
   categoria: string;
   disponible: boolean;
   emoji: string;
+  fotoUrl?: string | null;
 }
 
 function toProduct(p: ProductResponse): Product {
@@ -22,7 +23,18 @@ function toProduct(p: ProductResponse): Product {
     categoria: p.categoria,
     disponible: p.disponible,
     emoji: p.emoji,
+    fotoUrl: p.fotoUrl ?? null,
   };
+}
+
+export async function subirFoto(id: string, base64: string): Promise<Product> {
+  const data = await api.put<{ product: ProductResponse }>(`/products/${id}/foto`, { base64, mime: 'image/jpeg' });
+  return toProduct(data.product);
+}
+
+export async function quitarFoto(id: string): Promise<Product> {
+  const data = await api.delete<{ product: ProductResponse }>(`/products/${id}/foto`);
+  return toProduct(data.product);
 }
 
 export async function listProductsForVendor(vendorId: string): Promise<Product[]> {

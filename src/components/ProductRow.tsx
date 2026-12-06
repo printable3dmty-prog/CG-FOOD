@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { colors, radius, spacing, fontSize, shadow } from '../theme/theme';
 import QuantityStepper from './QuantityStepper';
+import ProductImage from './ProductImage';
 
 interface Props {
   product: Product;
@@ -16,9 +17,7 @@ interface Props {
 export default function ProductRow({ product, cantidadEnCarrito, onAdd, onIncrease, onDecrease }: Props) {
   return (
     <View style={[styles.card, shadow.card, !product.disponible && styles.disabledCard]}>
-      <View style={styles.emojiWrap}>
-        <Text style={styles.emoji}>{product.emoji}</Text>
-      </View>
+      <ProductImage emoji={product.emoji} fotoUrl={product.fotoUrl} size={64} style={{ marginRight: spacing.sm }} />
       <View style={styles.info}>
         <Text style={styles.nombre} numberOfLines={1}>{product.nombre}</Text>
         <Text style={styles.desc} numberOfLines={2}>{product.descripcion}</Text>

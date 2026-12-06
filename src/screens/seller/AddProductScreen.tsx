@@ -8,6 +8,8 @@ import * as productsApi from '../../api/products';
 import { CATEGORIES } from '../../data/mockData';
 import { SellerStackParamList } from '../../navigation/types';
 import PriceCalculator from '../../components/PriceCalculator';
+import ProductImage from '../../components/ProductImage';
+import { elegirFoto, FotoLista } from '../../lib/fotos';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'AddProduct'>;
 
@@ -20,6 +22,7 @@ export default function AddProductScreen({ navigation }: Props) {
   const [precio, setPrecio] = useState<number | null>(null);
   const [categoria, setCategoria] = useState(CATEGORIES[1]);
   const [emoji, setEmoji] = useState(EMOJIS[0]);
+  const [foto, setFoto] = useState<FotoLista | null>(null);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
 
@@ -31,7 +34,7 @@ export default function AddProductScreen({ navigation }: Props) {
     setError('');
     setGuardando(true);
     try {
-      await productsApi.createProduct({
+      const creado = await productsApi.createProduct({
         vendorId: myVendor.id,
         nombre: nombre.trim(),
         descripcion: descripcion.trim() || 'Sin descripción',
@@ -39,6 +42,13 @@ export default function AddProductScreen({ navigation }: Props) {
         categoria,
         emoji,
       });
+      if (foto) {
+        try {
+          await productsApi.subirFoto(creado.id, foto.base64);
+        } catch {
+          // el producto ya quedó guardado; la foto se puede poner desde el menú
+        }
+      }
       navigation.goBack();
     } catch (err: any) {
       setError(err?.message ?? 'No se pudo guardar el producto.');
@@ -55,6 +65,22 @@ export default function AddProductScreen({ navigation }: Props) {
     >
     <ScrollView style={styles.container} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
       <Text style={styles.title}>Nuevo producto</Text>
+
+      <Text style={styles.label}>Foto (opcional)</Text>
+      <View style={styles.fotoRow}>
+        <ProductImage emoji={emoji} uriLocal={foto?.uri} size={84} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={styles.fotoLink} onPress={async () => setFoto((await elegirFoto()) ?? foto)}>
+            {foto ? 'Cambiar foto' : 'Tomar o elegir foto'}
+          </Text>
+          {foto && (
+            <Text style={[styles.fotoLink, { color: colors.textSecondary }]} onPress={() => setFoto(null)}>
+              Quitar foto
+            </Text>
+          )}
+          <Text style={styles.fotoHint}>Una foto real vende más. Si no pones una, se muestra el ícono.</Text>
+        </View>
+      </View>
 
       <Text style={styles.label}>Elige un ícono</Text>
       <View style={styles.emojiRow}>
@@ -113,6 +139,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  fotoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  fotoLink: { color: colors.primary, fontWeight: '700', fontSize: fontSize.sm },
+  fotoHint: { fontSize: 11, color: colors.textMuted, lineHeight: 15 },
   emojiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   emojiOption: {
     fontSize: 22,

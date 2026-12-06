@@ -28,6 +28,7 @@ export interface Product {
   categoria: string;
   disponible: boolean;
   emoji: string;
+  fotoUrl?: string | null; // ruta relativa al backend; usar urlFoto()
 }
 
 export interface Vendor {

@@ -147,3 +147,21 @@ CREATE INDEX IF NOT EXISTS idx_orders_por_liquidar ON orders(vendor_id) WHERE li
 ALTER TABLE vendors ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
 ALTER TABLE vendors ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION;
 ALTER TABLE vendors ADD COLUMN IF NOT EXISTS ubicacion_actualizada_at TIMESTAMPTZ;
+
+-- Fotos de productos (JPEG ya reducido en el celular, ~50-150 KB). Se guardan en la base
+-- para no depender de otro servicio; la URL lleva ?v= para que el celular la guarde en caché.
+CREATE TABLE IF NOT EXISTS product_fotos (
+  product_id  UUID PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+  mime        TEXT NOT NULL,
+  datos       BYTEA NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS foto_actualizada_at TIMESTAMPTZ;
+
+-- Tokens de notificaciones push (Expo) por usuario y dispositivo.
+CREATE TABLE IF NOT EXISTS push_tokens (
+  token       TEXT PRIMARY KEY,
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_push_tokens_user ON push_tokens(user_id);

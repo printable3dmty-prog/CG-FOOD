@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { notificarDuenoDeNegocio, notificarUsuarios } from '../lib/push';
 import { z } from 'zod';
 import { pool } from '../db/pool';
 import { requireAuth, AuthedRequest } from '../middleware/auth';
@@ -117,6 +118,11 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
     });
 
     res.status(201).json({ order: toPublicOrder(orderRow, items) });
+
+    // Efectivo/transferencia: el vendedor ve el pedido ya. En línea: se le avisa cuando se pague.
+    if (input.metodoPago !== 'mercadopago') {
+      notificarDuenoDeNegocio(input.vendorId, avisoPedidoNuevo(orderRow)).catch(() => {});
+    }
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Error creando el pedido:', err);
@@ -217,7 +223,35 @@ router.patch('/:id/status', requireAuth, async (req: AuthedRequest, res) => {
   }
   const { rows: items } = await pool.query(`SELECT * FROM order_items WHERE order_id = $1`, [req.params.id]);
   res.json({ order: toPublicOrder(updated.rows[0], items.map(toPublicOrderItem)) });
+
+  const aviso = AVISO_ESTADO[nuevo];
+  if (aviso) {
+    const { rows: v } = await pool.query(`SELECT nombre FROM vendors WHERE id = $1`, [order.vendor_id]);
+    notificarUsuarios([order.buyer_id], {
+      titulo: aviso.titulo(v[0]?.nombre ?? 'Tu vendedor'),
+      cuerpo: aviso.cuerpo(order.punto_entrega),
+      data: { tipo: 'pedido', orderId: String(order.id) },
+    }).catch(() => {});
+  }
 });
+
+// Avisos al comprador cuando el vendedor cambia el estado de su pedido.
+const AVISO_ESTADO: Record<string, { titulo: (vendedor: string) => string; cuerpo: (punto: string) => string }> = {
+  confirmado: { titulo: (v) => `${v} aceptó tu pedido`, cuerpo: () => 'Te avisamos cuando esté listo.' },
+  preparando: { titulo: (v) => `${v} está preparando tu pedido`, cuerpo: () => 'Ya casi.' },
+  listo: { titulo: () => '¡Tu pedido está listo! 🍽️', cuerpo: (p) => `Pasa por él en ${p}.` },
+  en_camino: { titulo: () => 'Tu pedido va en camino', cuerpo: (p) => `Te lo entregan en ${p}.` },
+  entregado: { titulo: () => 'Pedido entregado', cuerpo: () => '¡Buen provecho!' },
+  cancelado: { titulo: (v) => `${v} canceló tu pedido`, cuerpo: () => 'Si pagaste en línea, te devolvemos tu dinero.' },
+};
+
+export function avisoPedidoNuevo(order: { id: string; total: string | number; punto_entrega: string }) {
+  return {
+    titulo: `Nuevo pedido por ${'$'}${Number(order.total).toLocaleString('es-MX', { maximumFractionDigits: 2 })}`,
+    cuerpo: `Entrega en ${order.punto_entrega}. Tócalo para verlo.`,
+    data: { tipo: 'pedido_vendedor', orderId: String(order.id) },
+  };
+}
 
 async function fetchOrdersWithItems(whereClause: string, params: any[]) {
   const { rows: orderRows } = await pool.query(

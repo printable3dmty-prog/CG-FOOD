@@ -83,6 +83,30 @@ El mapa usa módulos nativos (`react-native-maps`, `expo-location`), así que **
 
 `app.config.js` lee esa variable al compilar. El centro del mapa cuando el vendedor aún no pone su pin está en `src/lib/mapas.ts` (`CENTRO_CAMPUS`).
 
+## Fotos de productos
+
+El vendedor pone la foto al crear el producto o tocando la imagen en **Menú**. Se recorta en cuadro y se reduce a 800 px en el celular (~50-150 KB) y se guarda en la base de datos (`product_fotos`), así que no hace falta otro servicio.
+
+## Notificaciones push
+
+Avisan al vendedor de pedidos nuevos (en línea: cuando se confirma el pago) y al comprador de cada cambio de estado; también de la aprobación del negocio y de las transferencias. Tocar el aviso abre el pedido.
+
+Antes de compilar el APK (el archivo de Firebase va dentro del APK):
+1. En [Firebase](https://console.firebase.google.com/) crea un proyecto → **Agregar app → Android** con el paquete `com.cgfood.app` → descarga `google-services.json` (no lo subas a GitHub).
+2. Guárdalo en EAS:
+   ```bash
+   eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment preview --environment production --visibility secret
+   ```
+
+Para que Expo pueda enviar (se puede hacer después, sin APK nuevo):
+3. Firebase → Configuración del proyecto → **Cuentas de servicio → Generar nueva clave privada**.
+4. `eas credentials -p android` → *Google Service Account* → *Manage your Google Service Account Key for Push Notifications (FCM V1)* → sube ese JSON.
+
+## Actualizaciones dentro de la app
+
+- Al abrir la app se busca una actualización (`eas update`); si hay, aparece **"Hay una actualización lista → Actualizar"**. También en **Perfil → Buscar actualizaciones**, que muestra la versión instalada.
+- Cuando un cambio necesite APK nuevo: sube `version` en `app.json`, compila, y en Railway pon `APP_VERSION_MINIMA` (la nueva versión) y `APP_APK_URL` (el enlace de descarga del build en expo.dev). Las apps con un APK anterior mostrarán **"Descarga la nueva versión"**.
+
 ## Aviso de privacidad
 
 El texto está en `src/legal/privacy.ts`. **Llena los datos del responsable** (`RESPONSABLE`: nombre, domicilio y correo) y haz que lo revise un abogado antes de publicar la app.

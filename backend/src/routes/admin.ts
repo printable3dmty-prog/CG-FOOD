@@ -4,6 +4,7 @@ import { pool } from '../db/pool';
 import { requireAuth, requireAdmin, AuthedRequest } from '../middleware/auth';
 import { sendVendorReviewEmail, sendLiquidacionPagadaEmail } from '../lib/email';
 import { generarLiquidaciones } from '../lib/liquidaciones';
+import { notificarUsuarios } from '../lib/push';
 import { toPublicVendor } from './vendors';
 
 // Revisión de solicitudes de vendedores. Acceso: correos listados en ADMIN_EMAILS.
@@ -57,6 +58,11 @@ router.patch('/vendors/:id/revision', async (req: AuthedRequest, res) => {
       (err) => console.error('No se pudo enviar el aviso de revisión:', err)
     );
   }
+  notificarUsuarios([vendor.owner_user_id], {
+    titulo: estado === 'aprobado' ? '¡Tu negocio fue aprobado! 🎉' : 'Revisamos tu solicitud de vendedor',
+    cuerpo: estado === 'aprobado' ? `${vendor.nombre} ya aparece para los compradores.` : 'Toca para ver el motivo y volver a enviarla.',
+    data: { tipo: 'revision' },
+  }).catch(() => {});
 
   res.json({ vendor: toPublicVendor(vendor, true) });
 });
@@ -133,6 +139,12 @@ router.patch('/liquidaciones/:id', async (req, res) => {
         `SELECT u.nombre, u.correo FROM vendors v JOIN users u ON u.id = v.owner_user_id WHERE v.id = $1`,
         [liq.vendor_id]
       );
+      const { rows: ownerId } = await pool.query(`SELECT owner_user_id FROM vendors WHERE id = $1`, [liq.vendor_id]);
+      notificarUsuarios([ownerId[0]?.owner_user_id], {
+        titulo: `Te transferimos $${Number(liq.monto).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`,
+        cuerpo: `A tu CLABE terminación ${liq.clabe.slice(-4)}. Referencia: ${referencia}`,
+        data: { tipo: 'pagos' },
+      }).catch(() => {});
       if (owner.length > 0) {
         sendLiquidacionPagadaEmail(owner[0].correo, owner[0].nombre, Number(liq.monto), liq.clabe.slice(-4), referencia!).catch((err) =>
           console.error('No se pudo enviar el aviso de liquidación:', err)

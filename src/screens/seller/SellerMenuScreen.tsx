@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -8,6 +8,8 @@ import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import { useVendors } from '../../context/VendorsContext';
 import * as productsApi from '../../api/products';
 import { Product } from '../../types';
+import ProductImage from '../../components/ProductImage';
+import { elegirFoto } from '../../lib/fotos';
 import { SellerStackParamList, SellerTabParamList } from '../../navigation/types';
 
 type Props = CompositeScreenProps<
@@ -46,6 +48,21 @@ export default function SellerMenuScreen({ navigation }: Props) {
     }
   };
 
+  const [subiendo, setSubiendo] = useState<string | null>(null);
+  const cambiarFoto = async (product: Product) => {
+    const foto = await elegirFoto();
+    if (!foto) return;
+    setSubiendo(product.id);
+    try {
+      const actualizado = await productsApi.subirFoto(product.id, foto.base64);
+      setProductos((prev) => prev.map((p) => (p.id === product.id ? actualizado : p)));
+    } catch (err: any) {
+      Alert.alert('No se pudo subir la foto', err?.message ?? 'Intenta de nuevo.');
+    } finally {
+      setSubiendo(null);
+    }
+  };
+
   const removeProduct = async (productId: string) => {
     setProductos((prev) => prev.filter((p) => p.id !== productId));
     try {
@@ -73,7 +90,12 @@ export default function SellerMenuScreen({ navigation }: Props) {
         }
         renderItem={({ item }) => (
           <View style={[styles.card, shadow.card]}>
-            <Text style={styles.emoji}>{item.emoji}</Text>
+            <TouchableOpacity onPress={() => cambiarFoto(item)} accessibilityLabel={`Cambiar foto de ${item.nombre}`} style={{ marginRight: spacing.sm }}>
+              <ProductImage emoji={item.emoji} fotoUrl={item.fotoUrl} size={56} />
+              <View style={styles.camBadge}>
+                {subiendo === item.id ? <ActivityIndicator size="small" color={colors.white} /> : <Ionicons name="camera" size={12} color={colors.white} />}
+              </View>
+            </TouchableOpacity>
             <View style={{ flex: 1 }}>
               <Text style={styles.nombre}>{item.nombre}</Text>
               <Text style={styles.precio}>${item.precio.toFixed(0)}</Text>
@@ -119,6 +141,19 @@ const styles = StyleSheet.create({
   addBtnText: { color: colors.white, fontWeight: '700', fontSize: fontSize.xs },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.sm, marginBottom: spacing.sm, gap: spacing.sm },
   emoji: { fontSize: 30 },
+  camBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
   nombre: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
   precio: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   rightCol: { alignItems: 'center' },

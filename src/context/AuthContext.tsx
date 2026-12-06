@@ -3,6 +3,7 @@ import { User, UserRole } from '../types';
 import { setAuthToken } from '../lib/api';
 import { loadToken, saveToken, clearToken } from '../lib/storage';
 import * as authApi from '../api/auth';
+import { quitarNotificaciones } from '../lib/notificaciones';
 
 // Debe coincidir con UNIVERSITY_EMAIL_DOMAIN configurado en el backend (Railway).
 // Es solo para mostrar la pista en el login — la validación real siempre la hace el servidor.
@@ -84,6 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    await quitarNotificaciones(); // antes de borrar el token de sesión
     await clearToken();
     setAuthToken(null);
     setUser(null);
