@@ -1,0 +1,182 @@
+import React, { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
+import Button from '../../components/Button';
+import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
+import * as ordersApi from '../../api/orders';
+import { BuyerStackParamList } from '../../navigation/types';
+
+type Props = NativeStackScreenProps<BuyerStackParamList, 'Checkout'>;
+
+const PUNTOS_ENTREGA = ['Explanada Central', 'Biblioteca Central', 'Facultad de Ingeniería', 'Edificio A'];
+
+export default function CheckoutScreen({ navigation }: Props) {
+  const { items, vendorId, total, clearCart } = useCart();
+  const { user } = useAuth();
+
+  const [puntoEntrega, setPuntoEntrega] = useState(PUNTOS_ENTREGA[0]);
+  const [metodoPago, setMetodoPago] = useState<'efectivo' | 'transferencia'>('efectivo');
+  const [notas, setNotas] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const confirmar = async () => {
+    if (!vendorId || !user) return;
+    setEnviando(true);
+    setErrorMsg(null);
+    try {
+      const order = await ordersApi.createOrder({
+        vendorId,
+        items: items.map((i) => ({ productId: i.product.id, cantidad: i.cantidad })),
+        puntoEntrega,
+        metodoPago,
+        notas: notas.trim() || undefined,
+      });
+      clearCart();
+      navigation.replace('OrderTracking', { orderId: order.id });
+    } catch (err: any) {
+      setErrorMsg(err?.message ?? 'No se pudo enviar el pedido. Intenta de nuevo.');
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 24}
+    >
+    <ScrollView style={styles.container} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
+      <Text style={styles.title}>Confirmar pedido</Text>
+
+      <Text style={styles.sectionLabel}>Punto de entrega en campus</Text>
+      <View style={styles.optionsWrap}>
+        {PUNTOS_ENTREGA.map((punto) => (
+          <TouchableOpacity
+            key={punto}
+            onPress={() => setPuntoEntrega(punto)}
+            style={[styles.optionChip, puntoEntrega === punto && styles.optionChipActive]}
+          >
+            <Ionicons
+              name="location-outline"
+              size={14}
+              color={puntoEntrega === punto ? colors.white : colors.textSecondary}
+            />
+            <Text style={[styles.optionChipText, puntoEntrega === punto && styles.optionChipTextActive]}>
+              {punto}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <Text style={styles.sectionLabel}>Método de pago</Text>
+      <View style={styles.payRow}>
+        {(['efectivo', 'transferencia'] as const).map((metodo) => (
+          <TouchableOpacity
+            key={metodo}
+            onPress={() => setMetodoPago(metodo)}
+            style={[styles.payOption, metodoPago === metodo && styles.payOptionActive, shadow.card]}
+          >
+            <Ionicons
+              name={metodo === 'efectivo' ? 'cash-outline' : 'card-outline'}
+              size={20}
+              color={metodoPago === metodo ? colors.primary : colors.textSecondary}
+            />
+            <Text style={[styles.payOptionText, metodoPago === metodo && { color: colors.primary }]}>
+              {metodo === 'efectivo' ? 'Efectivo al recoger' : 'Transferencia'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <Text style={styles.sectionLabel}>Notas para el vendedor (opcional)</Text>
+      <TextInput
+        style={styles.notesInput}
+        placeholder="Ej. sin cebolla, por favor"
+        placeholderTextColor={colors.textMuted}
+        value={notas}
+        onChangeText={setNotas}
+        multiline
+      />
+
+      <View style={[styles.summaryCard, shadow.card]}>
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryLabel}>{items.length} producto(s)</Text>
+          <Text style={styles.summaryValue}>${total.toFixed(0)}</Text>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryTotalLabel}>Total a pagar</Text>
+          <Text style={styles.summaryTotalValue}>${total.toFixed(0)}</Text>
+        </View>
+      </View>
+
+      {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
+
+      <Button label="Confirmar pedido" onPress={confirmar} loading={enviando} style={{ marginTop: spacing.lg }} />
+    </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  title: { fontSize: fontSize.xl, fontWeight: '800', color: colors.textPrimary, marginBottom: spacing.lg },
+  sectionLabel: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.lg, marginBottom: spacing.sm },
+  optionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  optionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  optionChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  optionChipText: { fontSize: fontSize.xs, fontWeight: '700', color: colors.textSecondary },
+  optionChipTextActive: { color: colors.white },
+  payRow: { flexDirection: 'row', gap: spacing.sm },
+  payOption: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    gap: 6,
+  },
+  payOptionActive: { borderColor: colors.primary, backgroundColor: colors.primary + '10' },
+  payOptionText: { fontSize: fontSize.xs, fontWeight: '700', color: colors.textSecondary },
+  notesInput: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    fontSize: fontSize.sm,
+    color: colors.textPrimary,
+    minHeight: 70,
+    textAlignVertical: 'top',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  summaryCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginTop: spacing.xl,
+  },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  summaryLabel: { fontSize: fontSize.sm, color: colors.textSecondary },
+  summaryValue: { fontSize: fontSize.sm, color: colors.textPrimary, fontWeight: '700' },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.sm },
+  summaryTotalLabel: { fontSize: fontSize.md, fontWeight: '800', color: colors.textPrimary },
+  summaryTotalValue: { fontSize: fontSize.lg, fontWeight: '800', color: colors.primary },
+  errorText: { color: colors.danger, fontSize: fontSize.xs, fontWeight: '600', marginTop: spacing.md, textAlign: 'center' },
+});

@@ -1,0 +1,154 @@
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
+import StatusBadge from '../../components/StatusBadge';
+import { useVendors } from '../../context/VendorsContext';
+import * as ordersApi from '../../api/orders';
+import * as productsApi from '../../api/products';
+import { Order, Product } from '../../types';
+import { SellerStackParamList, SellerTabParamList } from '../../navigation/types';
+
+type Props = CompositeScreenProps<
+  BottomTabScreenProps<SellerTabParamList, 'Panel'>,
+  NativeStackScreenProps<SellerStackParamList>
+>;
+
+export default function SellerDashboardScreen({ navigation }: Props) {
+  const { myVendor } = useVendors();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [productos, setProductos] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!myVendor) return;
+      let cancelled = false;
+      setLoading(true);
+      Promise.all([ordersApi.listVendorOrders(), productsApi.listProductsForVendor(myVendor.id)])
+        .then(([o, p]) => {
+          if (cancelled) return;
+          setOrders(o);
+          setProductos(p);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [myVendor?.id])
+  );
+
+  const pendientes = orders.filter((o) => o.estado === 'pendiente' || o.estado === 'confirmado' || o.estado === 'preparando');
+  const entregados = orders.filter((o) => o.estado === 'entregado');
+  const ventasHoy = orders.reduce((sum, o) => sum + o.total, 0);
+  const activos = productos.filter((p) => p.disponible).length;
+
+  if (loading && orders.length === 0) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.primary} size="large" />
+      </View>
+    );
+  }
+
+  const vendor = myVendor;
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
+      <View style={styles.headerRow}>
+        <View>
+          <Text style={styles.greeting}>{vendor?.nombre ?? 'Mi negocio'}</Text>
+          <Text style={styles.subtitle}>Panel de vendedor</Text>
+        </View>
+        <View style={[styles.statusPill, { backgroundColor: vendor?.abierto ? colors.accent + '20' : colors.textMuted + '20' }]}>
+          <View style={[styles.statusDot, { backgroundColor: vendor?.abierto ? colors.accent : colors.textMuted }]} />
+          <Text style={[styles.statusPillText, { color: vendor?.abierto ? colors.accent : colors.textMuted }]}>
+            {vendor?.abierto ? 'Abierto' : 'Cerrado'}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.statsRow}>
+        <View style={[styles.statCard, shadow.card]}>
+          <Text style={styles.statValue}>{pendientes.length}</Text>
+          <Text style={styles.statLabel}>Pedidos activos</Text>
+        </View>
+        <View style={[styles.statCard, shadow.card]}>
+          <Text style={styles.statValue}>${ventasHoy.toFixed(0)}</Text>
+          <Text style={styles.statLabel}>Ventas de hoy</Text>
+        </View>
+        <View style={[styles.statCard, shadow.card]}>
+          <Text style={styles.statValue}>{activos}</Text>
+          <Text style={styles.statLabel}>Productos activos</Text>
+        </View>
+      </View>
+
+      <View style={styles.sectionHeaderRow}>
+        <Text style={styles.sectionTitle}>Pedidos recientes</Text>
+        <TouchableOpacity onPress={() => navigation.navigate('PedidosVendedor')}>
+          <Text style={styles.verTodos}>Ver todos</Text>
+        </TouchableOpacity>
+      </View>
+
+      {orders.length === 0 && (
+        <Text style={styles.empty}>Aún no tienes pedidos.</Text>
+      )}
+
+      {orders.slice(0, 4).map((order) => (
+        <TouchableOpacity
+          key={order.id}
+          style={[styles.orderCard, shadow.card]}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('OrderDetail', { orderId: order.id })}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.orderBuyer}>{order.buyerNombre}</Text>
+            <Text style={styles.orderItems} numberOfLines={1}>
+              {order.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(', ')}
+            </Text>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 6 }}>
+            <Text style={styles.orderTotal}>${order.total.toFixed(0)}</Text>
+            <StatusBadge estado={order.estado} />
+          </View>
+        </TouchableOpacity>
+      ))}
+
+      <Text style={[styles.sectionTitle, { marginTop: spacing.lg }]}>Entregados hoy</Text>
+      <View style={[styles.deliveredCard, shadow.card]}>
+        <Ionicons name="checkmark-done-circle-outline" size={22} color={colors.accent} />
+        <Text style={styles.deliveredText}>{entregados.length} pedido(s) entregado(s)</Text>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  greeting: { fontSize: fontSize.xl, fontWeight: '800', color: colors.textPrimary },
+  subtitle: { fontSize: fontSize.xs, color: colors.textSecondary, marginTop: 2 },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.pill },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusPillText: { fontSize: 11, fontWeight: '800' },
+  statsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
+  statCard: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center' },
+  statValue: { fontSize: fontSize.lg, fontWeight: '800', color: colors.primary },
+  statLabel: { fontSize: 10, color: colors.textSecondary, marginTop: 4, textAlign: 'center' },
+  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xl, marginBottom: spacing.sm },
+  sectionTitle: { fontSize: fontSize.md, fontWeight: '800', color: colors.textPrimary },
+  verTodos: { fontSize: fontSize.xs, fontWeight: '700', color: colors.primary },
+  empty: { color: colors.textMuted, fontSize: fontSize.sm },
+  orderCard: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm },
+  orderBuyer: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary },
+  orderItems: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  orderTotal: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary },
+  deliveredCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md },
+  deliveredText: { fontSize: fontSize.sm, color: colors.textPrimary, fontWeight: '600' },
+});
