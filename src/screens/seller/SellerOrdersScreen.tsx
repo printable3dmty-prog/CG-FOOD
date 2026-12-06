@@ -5,6 +5,7 @@ import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import StatusBadge from '../../components/StatusBadge';
+import { cuandoLlega } from '../../lib/horas';
 import * as ordersApi from '../../api/orders';
 import { Order, OrderStatus } from '../../types';
 import { SellerStackParamList, SellerTabParamList } from '../../navigation/types';
@@ -86,6 +87,9 @@ export default function SellerOrdersScreen({ navigation }: Props) {
               <Text style={styles.buyer}>{item.buyerNombre}</Text>
               <StatusBadge estado={item.estado} />
             </View>
+            {item.esPreorden && item.llegadaEn && (
+              <Text style={styles.preorden}>⏰ Pre-orden · para tu llegada {cuandoLlega(item.llegadaEn)}</Text>
+            )}
             <Text style={styles.items} numberOfLines={1}>
               {item.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(', ')}
             </Text>
@@ -101,6 +105,7 @@ export default function SellerOrdersScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  preorden: { fontSize: fontSize.xs, fontWeight: '700', color: colors.primary, marginTop: 4 },
   container: { flex: 1, backgroundColor: colors.background },
   title: { fontSize: fontSize.xl, fontWeight: '800', color: colors.textPrimary, marginBottom: spacing.md },
   filterRow: { flexDirection: 'row', gap: 8, marginBottom: spacing.lg },

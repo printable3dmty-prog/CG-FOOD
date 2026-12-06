@@ -12,9 +12,10 @@ interface Props {
   onAdd: () => void;
   onIncrease: () => void;
   onDecrease: () => void;
+  cerrado?: boolean; // el negocio está cerrado: se ve el menú pero no se puede pedir
 }
 
-export default function ProductRow({ product, cantidadEnCarrito, onAdd, onIncrease, onDecrease }: Props) {
+export default function ProductRow({ product, cantidadEnCarrito, onAdd, onIncrease, onDecrease, cerrado }: Props) {
   return (
     <View style={[styles.card, shadow.card, !product.disponible && styles.disabledCard]}>
       <ProductImage emoji={product.emoji} fotoUrl={product.fotoUrl} size={64} style={{ marginRight: spacing.sm }} />
@@ -24,8 +25,8 @@ export default function ProductRow({ product, cantidadEnCarrito, onAdd, onIncrea
         <Text style={styles.precio}>${product.precio.toFixed(0)}</Text>
       </View>
       <View style={styles.action}>
-        {!product.disponible ? (
-          <Text style={styles.agotado}>Agotado</Text>
+        {!product.disponible || cerrado ? (
+          <Text style={styles.agotado}>{product.disponible ? 'Cerrado' : 'Agotado'}</Text>
         ) : cantidadEnCarrito > 0 ? (
           <QuantityStepper cantidad={cantidadEnCarrito} onIncrease={onIncrease} onDecrease={onDecrease} size="sm" />
         ) : (

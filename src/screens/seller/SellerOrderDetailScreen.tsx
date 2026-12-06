@@ -4,6 +4,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
+import Stars from '../../components/Stars';
+import { cuandoLlega } from '../../lib/horas';
 import * as ordersApi from '../../api/orders';
 import { Order, OrderStatus } from '../../types';
 import { SellerStackParamList } from '../../navigation/types';
@@ -91,10 +93,23 @@ export default function SellerOrderDetailScreen({ route, navigation }: Props) {
 
       <View style={[styles.card, shadow.card]}>
         <Text style={styles.cardTitle}>Entrega</Text>
+        {order.esPreorden && order.llegadaEn && (
+          <Text style={[styles.meta, { color: colors.primary, fontWeight: '700' }]}>
+            ⏰ Pre-orden: lo apartaron para cuando llegues {cuandoLlega(order.llegadaEn)}
+          </Text>
+        )}
         <Text style={styles.meta}>📍 {order.puntoEntrega}</Text>
         <Text style={styles.meta}>{order.metodoPago === 'efectivo' ? '💵 Pago en efectivo' : order.metodoPago === 'mercadopago' ? '✅ Pagado en línea (Mercado Pago)' : '🏦 Pago por transferencia'}</Text>
         {order.notas && <Text style={styles.meta}>📝 {order.notas}</Text>}
       </View>
+
+      {order.calificacion && (
+        <View style={[styles.card, shadow.card]}>
+          <Text style={styles.cardTitle}>Calificación del cliente</Text>
+          <Stars valor={order.calificacion.estrellas} size={20} />
+          {order.calificacion.comentario ? <Text style={styles.meta}>"{order.calificacion.comentario}"</Text> : null}
+        </View>
+      )}
 
       {next && (
         <Button label={next.label} onPress={() => cambiarEstado(next.estado)} loading={updating} style={{ marginTop: spacing.lg }} />

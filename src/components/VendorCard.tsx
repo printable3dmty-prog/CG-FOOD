@@ -3,13 +3,19 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Vendor } from '../types';
 import { colors, radius, spacing, fontSize, shadow } from '../theme/theme';
+import { RatingLabel } from './Stars';
+import { formatoHora } from '../lib/horas';
 
 export default function VendorCard({ vendor, onPress }: { vendor: Vendor; onPress: () => void }) {
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={[styles.card, shadow.card]}>
       <View style={[styles.emojiWrap, { backgroundColor: vendor.colorFondo }]}>
         <Text style={styles.emoji}>{vendor.emoji}</Text>
-        {!vendor.abierto && (
+        {vendor.preorden ? (
+          <View style={styles.preordenBadge}>
+            <Text style={styles.preordenBadgeText}>PRE-ORDEN</Text>
+          </View>
+        ) : !vendor.abierto && (
           <View style={styles.closedOverlay}>
             <Text style={styles.closedText}>Cerrado</Text>
           </View>
@@ -19,14 +25,18 @@ export default function VendorCard({ vendor, onPress }: { vendor: Vendor; onPres
         <Text style={styles.nombre} numberOfLines={1}>{vendor.nombre}</Text>
         <Text style={styles.categoria} numberOfLines={1}>{vendor.categoria} · {vendor.ubicacion}</Text>
         <View style={styles.metaRow}>
-          <View style={styles.metaItem}>
-            <Ionicons name="star" size={13} color={colors.warning} />
-            <Text style={styles.metaText}>{vendor.calificacion.toFixed(1)}</Text>
-          </View>
-          <View style={styles.metaItem}>
-            <Ionicons name="time-outline" size={13} color={colors.textSecondary} />
-            <Text style={styles.metaText}>{vendor.tiempoEntregaMin}-{vendor.tiempoEntregaMax} min</Text>
-          </View>
+          <RatingLabel calificacion={vendor.calificacion} total={vendor.totalCalificaciones} />
+          {vendor.preorden && vendor.llegadaEn ? (
+            <View style={styles.metaItem}>
+              <Ionicons name="time" size={13} color={colors.primary} />
+              <Text style={[styles.metaText, { color: colors.primary }]}>Llega {formatoHora(vendor.llegadaEn)}</Text>
+            </View>
+          ) : (
+            <View style={styles.metaItem}>
+              <Ionicons name="time-outline" size={13} color={colors.textSecondary} />
+              <Text style={styles.metaText}>{vendor.tiempoEntregaMin}-{vendor.tiempoEntregaMax} min</Text>
+            </View>
+          )}
           {vendor.tipo === 'estudiante' && (
             <View style={styles.tag}>
               <Text style={styles.tagText}>Estudiante</Text>
@@ -62,6 +72,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  preordenBadge: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.primary,
+    paddingVertical: 3,
+    alignItems: 'center',
+  },
+  preordenBadgeText: { color: colors.white, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
   closedText: { color: colors.white, fontSize: fontSize.xs, fontWeight: '700' },
   info: { flex: 1, justifyContent: 'center' },
   nombre: { fontSize: fontSize.md, fontWeight: '700', color: colors.textPrimary },

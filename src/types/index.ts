@@ -37,6 +37,7 @@ export interface Vendor {
   tipo: 'estudiante' | 'negocio';
   categoria: string;
   calificacion: number;
+  totalCalificaciones?: number; // 0 = negocio nuevo, sin calificaciones todavía
   tiempoEntregaMin: number;
   tiempoEntregaMax: number;
   ubicacion: string; // punto de encuentro dentro del campus
@@ -46,6 +47,8 @@ export interface Vendor {
   estadoAprobacion: EstadoAprobacion;
   coordenadas?: { lat: number; lng: number } | null; // pin en el mapa
   ubicacionActualizadaEn?: number | null;
+  preorden?: boolean; // todavía no llega al campus, pero ya recibe pedidos
+  llegadaEn?: number | null; // hora a la que llega (solo con pre-orden)
   // Solo vienen en el negocio propio (/vendors/mine):
   rfc?: string | null;
   motivoRechazo?: string | null;
@@ -84,6 +87,22 @@ export interface Order {
   checkoutUrl?: string | null; // solo mientras el pago en línea está pendiente
   creadoEn: number;
   notas?: string;
+  esPreorden?: boolean;
+  llegadaEn?: number | null;
+  calificacion?: Calificacion | null;
+  entregadoEn?: number | null;
+}
+
+export interface Calificacion {
+  estrellas: number;
+  comentario: string | null;
+}
+
+export interface Resena {
+  estrellas: number;
+  comentario: string | null;
+  autor: string;
+  fecha: number;
 }
 
 export type MetodoPago = 'efectivo' | 'transferencia' | 'mercadopago';

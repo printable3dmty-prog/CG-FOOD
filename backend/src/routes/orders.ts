@@ -6,6 +6,9 @@ import { requireAuth, AuthedRequest } from '../middleware/auth';
 import { crearPreferencia, mercadoPagoConfigurado } from '../lib/mercadopago';
 import { sincronizarPagoPendiente } from '../lib/pagos';
 import { congelarDesglose } from '../lib/liquidaciones';
+import { DIAS_PARA_CALIFICAR, recalcularCalificacion } from '../lib/calificaciones';
+import { estadoPreorden } from './vendors';
+import { horaLocal } from '../lib/horas';
 
 const router = Router();
 
@@ -37,9 +40,17 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
   }
   const input = parsed.data;
 
-  const { rows: vendorRows } = await pool.query(`SELECT estado_aprobacion FROM vendors WHERE id = $1`, [input.vendorId]);
+  const { rows: vendorRows } = await pool.query(
+    `SELECT estado_aprobacion, abierto, llegada_at FROM vendors WHERE id = $1`,
+    [input.vendorId]
+  );
   if (vendorRows.length === 0 || vendorRows[0].estado_aprobacion !== 'aprobado') {
     return res.status(409).json({ error: 'Este negocio no está disponible por ahora.' });
+  }
+  // Con pre-orden activa el pedido se aparta para cuando el negocio llegue al campus.
+  const preorden = estadoPreorden(vendorRows[0]);
+  if (!vendorRows[0].abierto && !preorden.preorden) {
+    return res.status(409).json({ error: 'Este negocio está cerrado en este momento.' });
   }
   if (input.metodoPago === 'mercadopago' && !mercadoPagoConfigurado()) {
     return res.status(503).json({ error: 'El pago en línea no está disponible por ahora. Elige otro método.' });
@@ -71,10 +82,11 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
     await client.query('BEGIN');
 
     const { rows: orderRows } = await client.query(
-      `INSERT INTO orders (vendor_id, buyer_id, total, punto_entrega, metodo_pago, notas, pago_estado)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      `INSERT INTO orders (vendor_id, buyer_id, total, punto_entrega, metodo_pago, notas, pago_estado, es_preorden, llegada_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
       [input.vendorId, req.userId, total, input.puntoEntrega, input.metodoPago, input.notas ?? null,
-       input.metodoPago === 'mercadopago' ? 'pendiente' : 'no_aplica']
+       input.metodoPago === 'mercadopago' ? 'pendiente' : 'no_aplica',
+       preorden.preorden, preorden.llegadaEn ? new Date(preorden.llegadaEn) : null]
     );
     const order = orderRows[0];
 
@@ -168,6 +180,37 @@ router.get('/:id', requireAuth, async (req: AuthedRequest, res) => {
   res.json({ order: esComprador ? order : { ...order, checkoutUrl: undefined } });
 });
 
+const calificacionSchema = z.object({
+  estrellas: z.number().int().min(1, 'Elige de 1 a 5 estrellas.').max(5, 'Elige de 1 a 5 estrellas.'),
+  comentario: z.string().trim().max(300, 'El comentario puede tener hasta 300 caracteres.').optional(),
+});
+
+// El comprador califica su pedido entregado. Puede cambiar su calificación durante unos días.
+router.post('/:id/calificacion', requireAuth, async (req: AuthedRequest, res) => {
+  const parsed = calificacionSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' });
+
+  const { rows } = await pool.query(`SELECT id, vendor_id, buyer_id, estado, entregado_at FROM orders WHERE id = $1`, [req.params.id]);
+  const order = rows[0];
+  if (!order || order.buyer_id !== req.userId) return res.status(404).json({ error: 'Pedido no encontrado.' });
+  if (order.estado !== 'entregado') return res.status(409).json({ error: 'Podrás calificar cuando recibas tu pedido.' });
+  const entregado = order.entregado_at ? new Date(order.entregado_at).getTime() : Date.now();
+  if (Date.now() - entregado > DIAS_PARA_CALIFICAR * 86400_000) {
+    return res.status(409).json({ error: `Solo puedes calificar durante ${DIAS_PARA_CALIFICAR} días después de la entrega.` });
+  }
+
+  const comentario = parsed.data.comentario || null;
+  const { rows: cal } = await pool.query(
+    `INSERT INTO calificaciones (order_id, vendor_id, buyer_id, estrellas, comentario)
+     VALUES ($1,$2,$3,$4,$5)
+     ON CONFLICT (order_id) DO UPDATE SET estrellas = EXCLUDED.estrellas, comentario = EXCLUDED.comentario, updated_at = now()
+     RETURNING estrellas, comentario`,
+    [order.id, order.vendor_id, req.userId, parsed.data.estrellas, comentario]
+  );
+  await recalcularCalificacion(order.vendor_id);
+  res.json({ calificacion: { estrellas: cal[0].estrellas, comentario: cal[0].comentario } });
+});
+
 const updateStatusSchema = z.object({
   estado: z.enum(ESTADOS),
 });
@@ -241,24 +284,36 @@ const AVISO_ESTADO: Record<string, { titulo: (vendedor: string) => string; cuerp
   preparando: { titulo: (v) => `${v} está preparando tu pedido`, cuerpo: () => 'Ya casi.' },
   listo: { titulo: () => '¡Tu pedido está listo! 🍽️', cuerpo: (p) => `Pasa por él en ${p}.` },
   en_camino: { titulo: () => 'Tu pedido va en camino', cuerpo: (p) => `Te lo entregan en ${p}.` },
-  entregado: { titulo: () => 'Pedido entregado', cuerpo: () => '¡Buen provecho!' },
+  entregado: { titulo: () => 'Pedido entregado', cuerpo: () => '¡Buen provecho! Tócalo para calificarlo con estrellas ⭐' },
   cancelado: { titulo: (v) => `${v} canceló tu pedido`, cuerpo: () => 'Si pagaste en línea, te devolvemos tu dinero.' },
 };
 
-export function avisoPedidoNuevo(order: { id: string; total: string | number; punto_entrega: string }) {
+export function avisoPedidoNuevo(order: {
+  id: string;
+  total: string | number;
+  punto_entrega: string;
+  es_preorden?: boolean;
+  llegada_at?: Date | string | null;
+}) {
+  const monto = `${'$'}${Number(order.total).toLocaleString('es-MX', { maximumFractionDigits: 2 })}`;
+  const preorden = order.es_preorden && order.llegada_at;
   return {
-    titulo: `Nuevo pedido por ${'$'}${Number(order.total).toLocaleString('es-MX', { maximumFractionDigits: 2 })}`,
-    cuerpo: `Entrega en ${order.punto_entrega}. Tócalo para verlo.`,
+    titulo: preorden ? `Nueva pre-orden por ${monto}` : `Nuevo pedido por ${monto}`,
+    cuerpo: preorden
+      ? `Para cuando llegues (${horaLocal(order.llegada_at!)}) · entrega en ${order.punto_entrega}`
+      : `Entrega en ${order.punto_entrega}. Tócalo para verlo.`,
     data: { tipo: 'pedido_vendedor', orderId: String(order.id) },
   };
 }
 
 async function fetchOrdersWithItems(whereClause: string, params: any[]) {
   const { rows: orderRows } = await pool.query(
-    `SELECT o.*, v.nombre AS vendor_nombre, u.nombre AS buyer_nombre
+    `SELECT o.*, v.nombre AS vendor_nombre, u.nombre AS buyer_nombre,
+            c.estrellas AS cal_estrellas, c.comentario AS cal_comentario
      FROM orders o
      JOIN vendors v ON v.id = o.vendor_id
      JOIN users u ON u.id = o.buyer_id
+     LEFT JOIN calificaciones c ON c.order_id = o.id
      WHERE ${whereClause}
      ORDER BY o.created_at DESC`,
     params
@@ -298,6 +353,10 @@ function toPublicOrder(row: any, items: any[], vendorNombre?: string, buyerNombr
     creadoEn: new Date(row.created_at).getTime(),
     pagoEstado: row.pago_estado,
     checkoutUrl: row.pago_estado === 'pendiente' ? row.mp_checkout_url ?? undefined : undefined,
+    esPreorden: !!row.es_preorden,
+    llegadaEn: row.llegada_at ? new Date(row.llegada_at).getTime() : null,
+    calificacion: row.cal_estrellas ? { estrellas: row.cal_estrellas, comentario: row.cal_comentario ?? null } : null,
+    entregadoEn: row.entregado_at ? new Date(row.entregado_at).getTime() : null,
   };
 }
 

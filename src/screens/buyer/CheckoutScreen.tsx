@@ -6,6 +6,8 @@ import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import Button from '../../components/Button';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { useVendors } from '../../context/VendorsContext';
+import { cuandoLlega } from '../../lib/horas';
 import * as ordersApi from '../../api/orders';
 import { BuyerStackParamList } from '../../navigation/types';
 import { MetodoPago } from '../../types';
@@ -23,6 +25,9 @@ const PUNTOS_ENTREGA = ['Explanada Central', 'Biblioteca Central', 'Facultad de 
 export default function CheckoutScreen({ navigation }: Props) {
   const { items, vendorId, total, clearCart } = useCart();
   const { user } = useAuth();
+  const { vendors } = useVendors();
+  const vendor = vendors.find((v) => v.id === vendorId);
+  const preorden = vendor?.preorden && vendor.llegadaEn && vendor.llegadaEn > Date.now() ? vendor : null;
 
   const [puntoEntrega, setPuntoEntrega] = useState(PUNTOS_ENTREGA[0]);
   const [metodoPago, setMetodoPago] = useState<MetodoPago>('efectivo');
@@ -63,6 +68,14 @@ export default function CheckoutScreen({ navigation }: Props) {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 24}
     >
     <ScrollView style={styles.container} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
+      {preorden && (
+        <View style={styles.preordenNote}>
+          <Ionicons name="time" size={16} color={colors.primary} />
+          <Text style={styles.preordenText}>
+            Es una pre-orden: {preorden.nombre} llega {cuandoLlega(preorden.llegadaEn!)}; tu pedido queda apartado y lo recoges a partir de esa hora.
+          </Text>
+        </View>
+      )}
       <Text style={styles.title}>Confirmar pedido</Text>
 
       <Text style={styles.sectionLabel}>Punto de entrega en campus</Text>
@@ -141,6 +154,8 @@ export default function CheckoutScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  preordenNote: { flexDirection: 'row', gap: 8, backgroundColor: colors.primary + '12', borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md },
+  preordenText: { flex: 1, fontSize: fontSize.xs, color: colors.textPrimary, lineHeight: 17, fontWeight: '600' },
   container: { flex: 1, backgroundColor: colors.background },
   title: { fontSize: fontSize.xl, fontWeight: '800', color: colors.textPrimary, marginBottom: spacing.lg },
   sectionLabel: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.lg, marginBottom: spacing.sm },

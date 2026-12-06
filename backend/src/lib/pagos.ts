@@ -2,6 +2,7 @@
 import { pool } from '../db/pool';
 import { buscarPagosDePedido, mercadoPagoConfigurado, PagoMP } from './mercadopago';
 import { notificarDuenoDeNegocio } from './push';
+import { horaLocal } from './horas';
 
 // Aplica a un pedido la información de un pago consultada directamente a Mercado Pago.
 // Solo se acepta si el pago corresponde a este pedido, es en MXN y por el total exacto.
@@ -20,7 +21,7 @@ export async function aplicarPago(pago: PagoMP): Promise<void> {
     }
     const { rows: aprobados } = await pool.query(
       `UPDATE orders SET pago_estado = 'aprobado', mp_payment_id = $1, pagado_at = COALESCE(pagado_at, now())
-       WHERE id = $2 AND pago_estado IN ('pendiente', 'rechazado') RETURNING id, vendor_id, total, punto_entrega`,
+       WHERE id = $2 AND pago_estado IN ('pendiente', 'rechazado') RETURNING id, vendor_id, total, punto_entrega, es_preorden, llegada_at`,
       [String(pago.id), orderId]
     );
     // Solo la primera vez que se aprueba: ahora el vendedor ya puede verlo.
@@ -28,7 +29,10 @@ export async function aplicarPago(pago: PagoMP): Promise<void> {
       const o = aprobados[0];
       notificarDuenoDeNegocio(o.vendor_id, {
         titulo: `Nuevo pedido pagado por $${Number(o.total).toLocaleString('es-MX', { maximumFractionDigits: 2 })}`,
-        cuerpo: `Entrega en ${o.punto_entrega}. Tócalo para verlo.`,
+        cuerpo:
+          o.es_preorden && o.llegada_at
+            ? `Pre-orden para cuando llegues (${horaLocal(o.llegada_at)}) · entrega en ${o.punto_entrega}`
+            : `Entrega en ${o.punto_entrega}. Tócalo para verlo.`,
         data: { tipo: 'pedido_vendedor', orderId: String(o.id) },
       }).catch(() => {});
     }

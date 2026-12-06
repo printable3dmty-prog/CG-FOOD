@@ -59,7 +59,9 @@ export default function SellerProfileScreen() {
         <View style={styles.rowBetween}>
           <View>
             <Text style={styles.cardTitle}>Negocio abierto</Text>
-            <Text style={styles.cardSubtitle}>Los compradores pueden ver tu menú y pedir</Text>
+            <Text style={styles.cardSubtitle}>
+              {myVendor?.preorden ? 'Con pre-orden activa (la cambias en tu panel)' : 'Los compradores pueden ver tu menú y pedir'}
+            </Text>
           </View>
           <Switch
             value={myVendor?.abierto ?? true}

@@ -7,6 +7,9 @@ import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import StatusBadge from '../../components/StatusBadge';
 import * as ordersApi from '../../api/orders';
 import { Order } from '../../types';
+import Stars from '../../components/Stars';
+import { puedeCalificar } from '../../components/RateOrderCard';
+import { Ionicons } from '@expo/vector-icons';
 import { BuyerStackParamList, BuyerTabParamList } from '../../navigation/types';
 
 type Props = CompositeScreenProps<
@@ -72,6 +75,16 @@ export default function OrderHistoryScreen({ navigation }: Props) {
               <Text style={styles.fecha}>{new Date(item.creadoEn).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
               <Text style={styles.total}>${item.total.toFixed(0)}</Text>
             </View>
+            {item.calificacion ? (
+              <View style={styles.calRow}>
+                <Stars valor={item.calificacion.estrellas} size={13} />
+              </View>
+            ) : puedeCalificar(item) ? (
+              <View style={styles.calificar}>
+                <Ionicons name="star" size={13} color={colors.warning} />
+                <Text style={styles.calificarText}>Califica tu pedido</Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
         )}
       />
@@ -80,6 +93,19 @@ export default function OrderHistoryScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  calRow: { marginTop: spacing.sm },
+  calificar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginTop: spacing.sm,
+    backgroundColor: colors.warning + '22',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  calificarText: { fontSize: fontSize.xs, fontWeight: '700', color: colors.textPrimary },
   container: { flex: 1, backgroundColor: colors.background },
   title: { fontSize: fontSize.xl, fontWeight: '800', color: colors.textPrimary, marginBottom: spacing.lg },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm },

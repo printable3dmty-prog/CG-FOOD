@@ -165,3 +165,41 @@ CREATE TABLE IF NOT EXISTS push_tokens (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_push_tokens_user ON push_tokens(user_id);
+
+-- Calificaciones: el comprador califica (1 a 5 estrellas) cada pedido entregado.
+-- La calificación del negocio es el promedio; mientras no tenga ninguna se muestra como "Nuevo".
+CREATE TABLE IF NOT EXISTS calificaciones (
+  order_id    UUID PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+  vendor_id   UUID NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+  buyer_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  estrellas   SMALLINT NOT NULL CHECK (estrellas BETWEEN 1 AND 5),
+  comentario  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_calificaciones_vendor ON calificaciones(vendor_id, updated_at DESC);
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS calificaciones_total INTEGER NOT NULL DEFAULT 0;
+
+-- Pre-orden: el negocio todavía no llega al campus pero ya recibe pedidos para cuando llegue.
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS llegada_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS es_preorden BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS llegada_at TIMESTAMPTZ;
+
+-- Calificaciones: el comprador califica (1 a 5 estrellas) cada pedido entregado.
+-- La calificación del negocio es el promedio; mientras no tenga ninguna se muestra como "Nuevo".
+CREATE TABLE IF NOT EXISTS calificaciones (
+  order_id    UUID PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+  vendor_id   UUID NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+  buyer_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  estrellas   SMALLINT NOT NULL CHECK (estrellas BETWEEN 1 AND 5),
+  comentario  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_calificaciones_vendor ON calificaciones(vendor_id, updated_at DESC);
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS calificaciones_total INTEGER NOT NULL DEFAULT 0;
+
+-- Pre-orden: el negocio todavía no llega al campus pero ya recibe pedidos para cuando llegue.
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS llegada_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS es_preorden BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS llegada_at TIMESTAMPTZ;

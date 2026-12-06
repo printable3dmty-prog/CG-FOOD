@@ -7,6 +7,8 @@ import Button from '../../components/Button';
 import * as ordersApi from '../../api/orders';
 import * as vendorsApi from '../../api/vendors';
 import { abrirComoLlegar } from '../../lib/mapas';
+import { cuandoLlega } from '../../lib/horas';
+import RateOrderCard from '../../components/RateOrderCard';
 import { Order, OrderStatus, Vendor } from '../../types';
 import { BuyerStackParamList } from '../../navigation/types';
 
@@ -99,8 +101,23 @@ export default function OrderTrackingScreen({ route, navigation }: Props) {
       ) : (
         <View style={styles.successBanner}>
           <Ionicons name="checkmark-circle" size={40} color={colors.accent} />
-          <Text style={styles.successTitle}>¡Pedido enviado!</Text>
-          <Text style={styles.successSubtitle}>{order.vendorNombre} está preparando tu pedido</Text>
+          <Text style={styles.successTitle}>
+            {order.estado === 'entregado' ? '¡Pedido entregado!' : order.estado === 'cancelado' ? 'Pedido cancelado' : '¡Pedido enviado!'}
+          </Text>
+          {order.estado !== 'entregado' && order.estado !== 'cancelado' && (
+            <Text style={styles.successSubtitle}>
+              {order.esPreorden ? `${order.vendorNombre} te lo aparta` : `${order.vendorNombre} está preparando tu pedido`}
+            </Text>
+          )}
+        </View>
+      )}
+
+      {order.esPreorden && order.llegadaEn && order.estado !== 'entregado' && order.estado !== 'cancelado' && (
+        <View style={styles.preordenNote}>
+          <Ionicons name="time" size={16} color={colors.primary} />
+          <Text style={styles.preordenText}>
+            Pre-orden: {order.vendorNombre} llega {cuandoLlega(order.llegadaEn)}; recoge tu pedido a partir de esa hora.
+          </Text>
         </View>
       )}
 
@@ -178,6 +195,10 @@ export default function OrderTrackingScreen({ route, navigation }: Props) {
         </View>
       </View>
 
+      {order.estado === 'entregado' && (
+        <RateOrderCard order={order} onCalificado={(c) => setOrder({ ...order, calificacion: c })} />
+      )}
+
       {vendor?.coordenadas && order.estado !== 'entregado' && order.estado !== 'cancelado' && (
         <Button
           label={`Cómo llegar con ${order.vendorNombre}`}
@@ -202,6 +223,8 @@ const styles = StyleSheet.create({
   successBanner: { alignItems: 'center', marginBottom: spacing.lg },
   payCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, alignItems: 'center', marginBottom: spacing.lg },
   payCardText: { fontSize: fontSize.sm, color: colors.textSecondary, textAlign: 'center', marginTop: 4, lineHeight: 20 },
+  preordenNote: { flexDirection: 'row', gap: 8, backgroundColor: colors.primary + '12', borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md },
+  preordenText: { flex: 1, fontSize: fontSize.xs, color: colors.textPrimary, lineHeight: 17, fontWeight: '600' },
   refundNote: { flexDirection: 'row', gap: 8, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md, borderWidth: 1, borderColor: colors.border },
   refundText: { flex: 1, fontSize: fontSize.xs, color: colors.textPrimary, lineHeight: 17 },
   successTitle: { fontSize: fontSize.lg, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.sm },
