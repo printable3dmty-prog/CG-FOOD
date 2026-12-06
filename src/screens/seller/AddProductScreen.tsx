@@ -7,6 +7,7 @@ import { useVendors } from '../../context/VendorsContext';
 import * as productsApi from '../../api/products';
 import { CATEGORIES } from '../../data/mockData';
 import { SellerStackParamList } from '../../navigation/types';
+import PriceCalculator from '../../components/PriceCalculator';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'AddProduct'>;
 
@@ -16,17 +17,16 @@ export default function AddProductScreen({ navigation }: Props) {
   const { myVendor } = useVendors();
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
-  const [precio, setPrecio] = useState('');
+  const [precio, setPrecio] = useState<number | null>(null);
   const [categoria, setCategoria] = useState(CATEGORIES[1]);
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
 
   const guardar = async () => {
-    const precioNum = parseFloat(precio);
     if (!myVendor) return setError('No se encontró tu negocio.');
     if (!nombre.trim()) return setError('Escribe el nombre del producto.');
-    if (isNaN(precioNum) || precioNum <= 0) return setError('Escribe un precio válido.');
+    if (!precio || precio <= 0) return setError('Escribe cuánto quieres ganar o el precio al público.');
 
     setError('');
     setGuardando(true);
@@ -35,7 +35,7 @@ export default function AddProductScreen({ navigation }: Props) {
         vendorId: myVendor.id,
         nombre: nombre.trim(),
         descripcion: descripcion.trim() || 'Sin descripción',
-        precio: precioNum,
+        precio,
         categoria,
         emoji,
       });
@@ -76,7 +76,7 @@ export default function AddProductScreen({ navigation }: Props) {
       <TextInput style={styles.input} placeholder="Ingredientes o detalles" placeholderTextColor={colors.textMuted} value={descripcion} onChangeText={setDescripcion} />
 
       <Text style={styles.label}>Precio (MXN)</Text>
-      <TextInput style={styles.input} placeholder="45" placeholderTextColor={colors.textMuted} keyboardType="numeric" value={precio} onChangeText={setPrecio} />
+      <PriceCalculator conRfc={!!myVendor?.rfc} onChangePrecio={setPrecio} />
 
       <Text style={styles.label}>Categoría</Text>
       <View style={styles.catRow}>

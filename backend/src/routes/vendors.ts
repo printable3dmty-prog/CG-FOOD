@@ -19,6 +19,20 @@ router.get('/', async (_req, res) => {
   res.json({ vendors: rows.map((r) => toPublicVendor(r)) });
 });
 
+// Tasas que usa la app para calcular el precio al público a partir de lo que el vendedor
+// quiere recibir. Son las mismas con las que se calcula cada liquidación.
+router.get('/tarifas', (_req, res) => {
+  res.json({
+    tarifas: {
+      comision: COMISION,
+      iva: TASAS.iva,
+      retencionIva: TASAS.retencionIva,
+      retencionIsr: TASAS.retencionIsr,
+      isrDirecto: TASAS.retencionIsr.conRfc,
+    },
+  });
+});
+
 router.get('/mine', requireAuth, async (req: AuthedRequest, res) => {
   const { rows } = await pool.query(`SELECT * FROM vendors WHERE owner_user_id = $1 LIMIT 1`, [req.userId]);
   if (rows.length === 0) return res.status(404).json({ error: 'Aún no tienes un negocio registrado.' });
