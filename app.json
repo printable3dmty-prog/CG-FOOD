@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "CG-FOOD",
+    "slug": "cgfood",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F7F7FA",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.cgfood.app"
+    },
+    "android": {
+      "package": "com.cgfood.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FF5A36",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "316905fb-670e-4370-942d-476eb6b8e59e"
+      }
+    }
+  }
+}
