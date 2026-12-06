@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import MapView, { MapPressEvent, Marker, MarkerDragStartEndEvent, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapaOSM from '../../components/MapaOSM';
 import * as Location from 'expo-location';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize } from '../../theme/theme';
@@ -12,21 +12,15 @@ import { SellerStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'SellerLocation'>;
 
-const DELTA = 0.004;
-
 // El vendedor marca dónde está vendiendo: toca el mapa, arrastra el pin o usa su GPS.
 // Puede cambiarla cuando quiera (por ejemplo, si hoy vende en otro edificio).
 export default function SellerLocationScreen({ navigation }: Props) {
   const { myVendor, updateMyVendor } = useVendors();
-  const mapRef = useRef<MapView>(null);
   const [pin, setPin] = useState<Coordenadas | null>(myVendor?.coordenadas ?? null);
   const [referencia, setReferencia] = useState(myVendor?.ubicacion ?? '');
   const [buscandoGps, setBuscandoGps] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
-
-  const centrar = (c: Coordenadas) =>
-    mapRef.current?.animateToRegion({ latitude: c.lat, longitude: c.lng, latitudeDelta: DELTA, longitudeDelta: DELTA }, 400);
 
   const usarMiUbicacion = async () => {
     setError('');
@@ -39,8 +33,7 @@ export default function SellerLocationScreen({ navigation }: Props) {
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      setPin(c);
-      centrar(c);
+      setPin(c); // el mapa se centra solo en el nuevo pin
     } catch {
       setError('No se pudo leer tu ubicación. Revisa que el GPS esté encendido o pon el pin a mano.');
     } finally {
@@ -68,37 +61,13 @@ export default function SellerLocationScreen({ navigation }: Props) {
     }
   };
 
-  const inicio = pin ?? CENTRO_CAMPUS;
+  const [inicio] = useState(pin ?? CENTRO_CAMPUS);
   const cuando = haceCuanto(myVendor?.ubicacionActualizadaEn);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.mapWrap}>
-        <MapView
-          ref={mapRef}
-          style={StyleSheet.absoluteFill}
-          provider={PROVIDER_GOOGLE}
-          initialRegion={{ latitude: inicio.lat, longitude: inicio.lng, latitudeDelta: DELTA, longitudeDelta: DELTA }}
-          showsUserLocation
-          showsMyLocationButton={false}
-          toolbarEnabled={false}
-          onPress={(e: MapPressEvent) => {
-            const { latitude, longitude } = e.nativeEvent.coordinate;
-            setPin({ lat: latitude, lng: longitude });
-          }}
-        >
-          {pin && (
-            <Marker
-              coordinate={{ latitude: pin.lat, longitude: pin.lng }}
-              draggable
-              pinColor={colors.primary}
-              onDragEnd={(e: MarkerDragStartEndEvent) => {
-                const { latitude, longitude } = e.nativeEvent.coordinate;
-                setPin({ lat: latitude, lng: longitude });
-              }}
-            />
-          )}
-        </MapView>
+        <MapaOSM centro={inicio} pin={pin} editable onCambiarPin={setPin} />
         {buscandoGps && (
           <View style={styles.gpsOverlay}>
             <ActivityIndicator color={colors.primary} />

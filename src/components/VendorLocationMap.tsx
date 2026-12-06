@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapaOSM from './MapaOSM';
 import { colors, radius, spacing, fontSize } from '../theme/theme';
 import { abrirComoLlegar, Coordenadas, haceCuanto } from '../lib/mapas';
 import Button from './Button';
@@ -14,25 +14,16 @@ interface Props {
 
 // Mapa pequeño (solo lectura) con el pin del vendedor y el botón "Cómo llegar".
 export default function VendorLocationMap({ coordenadas, nombre, referencia, actualizadaEn }: Props) {
-  const region = { latitude: coordenadas.lat, longitude: coordenadas.lng, latitudeDelta: 0.004, longitudeDelta: 0.004 };
   const cuando = haceCuanto(actualizadaEn);
   return (
     <View style={styles.card}>
       <View style={styles.mapWrap}>
-        <MapView
-          style={StyleSheet.absoluteFill}
-          provider={PROVIDER_GOOGLE}
-          region={region}
-          liteMode
-          scrollEnabled={false}
-          zoomEnabled={false}
-          rotateEnabled={false}
-          pitchEnabled={false}
-          toolbarEnabled={false}
-          onPress={() => abrirComoLlegar(coordenadas)}
-        >
-          <Marker coordinate={region} title={nombre} pinColor={colors.primary} />
-        </MapView>
+        <MapaOSM
+          key={`${coordenadas.lat},${coordenadas.lng}`}
+          centro={coordenadas}
+          pin={coordenadas}
+          onToque={() => abrirComoLlegar(coordenadas)}
+        />
       </View>
       <View style={styles.footer}>
         <View style={{ flex: 1 }}>

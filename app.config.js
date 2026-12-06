@@ -1,6 +1,6 @@
-// Configuración dinámica: toma app.json y agrega los plugins nativos (mapa, ubicación,
-// fotos y notificaciones). Las claves NO van en el repositorio, se leen de variables de EAS:
-//   GOOGLE_MAPS_API_KEY  -> clave de Google Maps para Android (texto)
+// Configuración dinámica: toma app.json y agrega los plugins nativos (ubicación, fotos y
+// notificaciones). El mapa es de OpenStreetMap y no necesita clave.
+// Las claves NO van en el repositorio, se leen de variables de EAS:
 //   GOOGLE_SERVICES_JSON -> archivo google-services.json de Firebase (variable de tipo archivo),
 //                           necesario para las notificaciones push en Android.
 // Ver README, secciones "Mapa" y "Notificaciones".
@@ -18,7 +18,6 @@ module.exports = ({ config }) => ({
         locationWhenInUsePermission: 'CG-FOOD usa tu ubicación para marcar en el mapa dónde estás vendiendo.',
       },
     ],
-    ['react-native-maps', { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY }],
     [
       'expo-image-picker',
       {
