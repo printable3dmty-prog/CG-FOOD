@@ -1,5 +1,6 @@
 import { api } from '../lib/api';
 import { User } from '../types';
+import { TERMS_VERSION } from '../legal/terms';
 
 interface UserResponse {
   id: string;
@@ -18,7 +19,7 @@ export async function requestCode(nombre: string, correo: string): Promise<void>
 }
 
 export async function verifyCode(correo: string, code: string): Promise<{ token: string; user: User }> {
-  const data = await api.post<{ token: string; user: UserResponse }>('/auth/verify-code', { correo, code }, { auth: false });
+  const data = await api.post<{ token: string; user: UserResponse }>('/auth/verify-code', { correo, code, terminosVersion: TERMS_VERSION }, { auth: false });
   return { token: data.token, user: toUser(data.user) };
 }
 

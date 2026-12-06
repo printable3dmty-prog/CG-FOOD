@@ -64,6 +64,9 @@ router.post('/request-code', async (req, res) => {
 const verifyCodeSchema = z.object({
   correo: z.string().trim().toLowerCase().email(),
   code: z.string().trim().length(6),
+  // Versión de los términos y condiciones que el usuario aceptó en la app (opcional para
+  // no romper versiones anteriores de la app; las nuevas siempre la mandan).
+  terminosVersion: z.string().trim().min(1).max(40).optional(),
 });
 
 router.post('/verify-code', async (req, res) => {
@@ -71,7 +74,7 @@ router.post('/verify-code', async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: 'Código inválido.' });
   }
-  const { correo, code } = parsed.data;
+  const { correo, code, terminosVersion } = parsed.data;
   const codeHash = hashCode(code);
 
   // Solo vale el último código pedido que siga vigente.
@@ -121,6 +124,14 @@ router.post('/verify-code', async (req, res) => {
       [nombre, correo, avatarColor]
     );
     user = inserted.rows[0];
+  }
+
+  if (terminosVersion && user.terms_version !== terminosVersion) {
+    const updated = await pool.query(
+      `UPDATE users SET terms_version = $1, terms_accepted_at = now() WHERE id = $2 RETURNING *`,
+      [terminosVersion, user.id]
+    );
+    user = updated.rows[0];
   }
 
   const token = signToken({ sub: user.id, correo: user.correo });

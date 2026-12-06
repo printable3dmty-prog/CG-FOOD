@@ -29,6 +29,9 @@ const createVendorSchema = z.object({
   ubicacion: z.string().trim().min(1),
   emoji: z.string().trim().min(1).default('🍽️'),
   colorFondo: z.string().trim().min(1).default('#FFE8DE'),
+  // Declaración del vendedor de que es responsable de la higiene y salubridad de sus alimentos.
+  // Opcional para no romper versiones anteriores de la app; las nuevas siempre la mandan en true.
+  aceptaResponsabilidad: z.boolean().optional(),
 });
 
 // Crea el negocio del usuario autenticado (un usuario = un negocio, para esta primera versión).
@@ -45,9 +48,9 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
 
   const v = parsed.data;
   const { rows } = await pool.query(
-    `INSERT INTO vendors (owner_user_id, nombre, tipo, categoria, ubicacion, emoji, color_fondo)
-     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-    [req.userId, v.nombre, v.tipo, v.categoria, v.ubicacion, v.emoji, v.colorFondo]
+    `INSERT INTO vendors (owner_user_id, nombre, tipo, categoria, ubicacion, emoji, color_fondo, responsabilidad_aceptada_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+    [req.userId, v.nombre, v.tipo, v.categoria, v.ubicacion, v.emoji, v.colorFondo, v.aceptaResponsabilidad ? new Date() : null]
   );
 
   await pool.query(`UPDATE users SET rol = 'vendedor' WHERE id = $1`, [req.userId]);
