@@ -28,6 +28,15 @@ module.exports = ({ config }) => ({
       },
     ],
     [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        imageWidth: 240,
+        resizeMode: 'contain',
+        backgroundColor: '#FFFFFF',
+      },
+    ],
+    [
       'expo-notifications',
       {
         icon: './assets/android-icon-monochrome.png',

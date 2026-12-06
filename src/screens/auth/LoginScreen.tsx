@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -41,10 +42,12 @@ export default function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.brand}>
-          <View style={styles.logoCircle}>
-            <Text style={styles.logoEmoji}>🍽️</Text>
-          </View>
-          <Text style={styles.title}>CG-FOOD</Text>
+          <Image
+            source={require('../../../assets/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="CG FOOD"
+          />
           <Text style={styles.subtitle}>Comida entre estudiantes, dentro del campus</Text>
         </View>
 
@@ -139,17 +142,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   brand: { alignItems: 'center', marginBottom: spacing.xl },
-  logoCircle: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    backgroundColor: colors.primary + '1A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  logoEmoji: { fontSize: 40 },
-  title: { fontSize: fontSize.xxl, fontWeight: '800', color: colors.secondary, letterSpacing: 0.5 },
+  logo: { width: 220, height: 176, marginBottom: spacing.sm },
   subtitle: { fontSize: fontSize.sm, color: colors.textSecondary, marginTop: 4, textAlign: 'center' },
   card: {
     backgroundColor: colors.surface,
