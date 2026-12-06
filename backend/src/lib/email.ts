@@ -8,12 +8,16 @@ export async function sendVerificationCodeEmail(correo: string, nombre: string, 
   const senderEmail = process.env.BREVO_SENDER_EMAIL;
   const senderName = process.env.BREVO_SENDER_NAME || 'CG-FOOD';
 
-  if (!apiKey || !senderEmail) {
-    // En desarrollo, si no hay credenciales de Brevo configuradas, no truena la app:
-    // solo imprime el código en la consola para poder seguir probando.
-    console.warn(
-      `[email] BREVO_API_KEY o BREVO_SENDER_EMAIL no configurados. Código de verificación para ${correo}: ${code}`
-    );
+  const faltantes = [!apiKey && 'BREVO_API_KEY', !senderEmail && 'BREVO_SENDER_EMAIL'].filter(Boolean);
+  if (faltantes.length > 0) {
+    // En producción (Railway) no se permite seguir sin correo: el código se imprimiría en los logs
+    // y el usuario nunca lo recibiría. Se avisa qué variable falta (sin mostrar valores).
+    const enProduccion = process.env.NODE_ENV === 'production' || !!process.env.RAILWAY_ENVIRONMENT_NAME;
+    if (enProduccion) {
+      throw new Error(`Faltan variables de entorno para enviar correos: ${faltantes.join(', ')}`);
+    }
+    // En desarrollo local: se imprime el código en la consola para poder seguir probando.
+    console.warn(`[email] Faltan ${faltantes.join(', ')}. Código de verificación para ${correo}: ${code}`);
     return;
   }
 

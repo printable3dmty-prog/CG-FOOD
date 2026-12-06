@@ -46,8 +46,8 @@ router.post('/request-code', async (req, res) => {
   const codeHash = hashCode(code);
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-  await pool.query(
-    `INSERT INTO email_codes (correo, nombre, code_hash, expires_at) VALUES ($1, $2, $3, $4)`,
+  const { rows: inserted } = await pool.query(
+    `INSERT INTO email_codes (correo, nombre, code_hash, expires_at) VALUES ($1, $2, $3, $4) RETURNING id`,
     [correo, nombre, codeHash, expiresAt]
   );
 
@@ -55,6 +55,8 @@ router.post('/request-code', async (req, res) => {
     await sendVerificationCodeEmail(correo, nombre, code);
   } catch (err) {
     console.error('Error enviando correo de verificación:', err);
+    // El correo no salió: se borra el código para que no cuente en el límite diario del usuario.
+    await pool.query(`DELETE FROM email_codes WHERE id = $1`, [inserted[0].id]);
     return res.status(502).json({ error: 'No se pudo enviar el correo de verificación. Intenta de nuevo en unos minutos.' });
   }
 
