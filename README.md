@@ -2,45 +2,53 @@
 
 App móvil (React Native + Expo, TypeScript) para un marketplace de comida dentro del campus universitario. Acceso solo con correo institucional. Incluye flujo de **comprador** (explorar vendedores, carrito, checkout, seguimiento de pedido) y flujo de **vendedor** (panel, gestión de menú, pedidos entrantes).
 
-Este proyecto es la interfaz gráfica (frontend) con datos de ejemplo (mock). No tiene backend real todavía: la autenticación, los pedidos y los productos viven en memoria mientras usas la app.
+La app móvil habla con un backend propio (carpeta `backend/`, Node + Express + PostgreSQL) desplegado en Railway. La URL del backend está en `src/config.ts`.
 
 ## Estructura
 
 ```
-src/
-  theme/        colores, tipografía, espaciados (tema visual)
-  types/        tipos TypeScript del dominio (Order, Product, Vendor, User)
-  data/         datos de ejemplo (vendedores y productos)
-  context/      estado global: sesión, carrito, pedidos, productos
-  navigation/   navegación (stacks y tabs, comprador y vendedor)
-  screens/
-    auth/       login con correo institucional
-    buyer/      pantallas del comprador
-    seller/     pantallas del vendedor
-  components/   piezas reutilizables (botones, tarjetas, badges, etc.)
+App.tsx, index.ts   punto de entrada de la app móvil (Expo)
+src/                app móvil
+  api/              llamadas al backend (auth, vendors, products, orders)
+  context/          estado global: sesión, vendedores, carrito
+  navigation/       navegación (comprador y vendedor)
+  screens/          pantallas (auth, buyer, seller)
+  components/       piezas reutilizables
+  theme/, types/, data/, lib/, config.ts
+backend/            API (su propio package.json; ver backend/README.md)
 ```
 
-## Cómo probarla ahora mismo (sin compilar nada)
+Son dos proyectos independientes: la app (raíz) y el backend (`backend/`), cada uno con su `package.json` y su `npm install`. `node_modules` nunca se sube a git.
 
-1. Instala dependencias (solo la primera vez):
-   ```
-   npm install
-   ```
-2. Levanta el servidor de desarrollo:
-   ```
-   npx expo start
-   ```
-3. Instala la app **Expo Go** en tu celular (Play Store / App Store) y escanea el código QR que aparece en la terminal. La app correrá en tu teléfono al instante, sin necesidad de generar un APK.
+## Probar la app
 
-Correo de prueba para entrar: cualquier correo que termine en `@estudiantes.uni.edu.mx` (dominio de ejemplo, ver siguiente sección). Activa el switch "Quiero vender comida" en el login para poder probar también el panel de vendedor.
+```
+npm install
+npx expo start
+```
+
+Escanea el QR con **Expo Go**. Para entrar necesitas un correo `@estudiantes.uni.edu.mx` (el código de verificación llega por correo).
+
+## Backend
+
+Ver `backend/README.md`. Resumen para desarrollo local:
+
+```
+cd backend
+npm install
+cp .env.example .env     # llena DATABASE_URL y JWT_SECRET
+npm run migrate && npm run seed
+npm run dev
+```
+
+**Railway:** el servicio del backend debe tener **Root Directory = `backend`** (Settings → Source). Build: `npm run build`, start: `npm start`. Variables: `DATABASE_URL`, `JWT_SECRET`, `UNIVERSITY_EMAIL_DOMAIN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`.
 
 ## Antes de lanzarla de verdad
 
-- **Cambia el dominio institucional**: en `src/context/AuthContext.tsx`, edita la constante `UNIVERSITY_EMAIL_DOMAIN` por el dominio real de correo de tu universidad.
-- **Conecta un backend real**: ahora mismo `AuthContext`, `CartContext`, `OrdersContext` y `ProductsContext` guardan todo en memoria (se pierde al cerrar la app). Para producción necesitas una API/base de datos (autenticación real por correo, pedidos persistentes, pagos, etc.).
-- **Vendedor de ejemplo**: en la demo, cualquier usuario en "modo vendedor" administra el negocio de ejemplo `v1` (ver `src/screens/seller/sellerConstants.ts`). En producción cada cuenta vendedora tendría su propio negocio ligado a su usuario.
-- **Identificador de la app**: revisa `app.json` → `android.package` / `ios.bundleIdentifier` (actualmente `com.cgfood.app`, cámbialo si ya tienes un dominio/nombre definido).
-- **Ícono y splash**: reemplaza los archivos en `assets/` por los definitivos de tu marca.
+- **Dominio institucional**: debe ser el mismo en `UNIVERSITY_EMAIL_DOMAIN` (variable del backend) y en `src/context/AuthContext.tsx`.
+- **URL del backend**: `src/config.ts`.
+- **Identificador de la app**: `app.json` → `android.package` / `ios.bundleIdentifier` (hoy `com.cgfood.app`).
+- **Ícono y splash**: archivos en `assets/`.
 
 ## Cómo generar el APK instalable
 
