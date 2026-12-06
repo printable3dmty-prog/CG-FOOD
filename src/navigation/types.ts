@@ -5,6 +5,7 @@ export type BuyerStackParamList = {
   Checkout: undefined;
   OrderTracking: { orderId: string };
   CreateVendor: undefined;
+  AdminVendors: undefined;
 };
 
 export type BuyerTabParamList = {

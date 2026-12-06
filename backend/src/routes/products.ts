@@ -1,11 +1,18 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db/pool';
-import { requireAuth, AuthedRequest } from '../middleware/auth';
+import { requireAuth, optionalAuth, AuthedRequest } from '../middleware/auth';
 
 const router = Router();
 
-router.get('/vendor/:vendorId', async (req, res) => {
+// Productos de un negocio. Si el negocio aún no está aprobado, solo su dueño los ve.
+router.get('/vendor/:vendorId', optionalAuth, async (req: AuthedRequest, res) => {
+  const { rows: vendor } = await pool.query(`SELECT estado_aprobacion, owner_user_id FROM vendors WHERE id = $1`, [req.params.vendorId]);
+  if (vendor.length === 0) return res.status(404).json({ error: 'Vendedor no encontrado.' });
+  if (vendor[0].estado_aprobacion !== 'aprobado' && vendor[0].owner_user_id !== req.userId) {
+    return res.status(404).json({ error: 'Vendedor no encontrado.' });
+  }
+
   const { rows } = await pool.query(
     `SELECT * FROM products WHERE vendor_id = $1 ORDER BY created_at ASC`,
     [req.params.vendorId]

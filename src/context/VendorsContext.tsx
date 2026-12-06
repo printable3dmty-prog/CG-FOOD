@@ -12,7 +12,8 @@ interface VendorsContextValue {
   loadingMyVendor: boolean;
   refreshMyVendor: () => Promise<void>;
   createMyVendor: (input: vendorsApi.CreateVendorInput) => Promise<Vendor>;
-  updateMyVendor: (patch: Partial<{ nombre: string; categoria: string; ubicacion: string; abierto: boolean }>) => Promise<void>;
+  updateMyVendor: (patch: vendorsApi.VendorPatch) => Promise<void>;
+  reenviarSolicitud: () => Promise<void>;
 }
 
 const VendorsContext = createContext<VendorsContextValue | undefined>(undefined);
@@ -61,14 +62,18 @@ export function VendorsProvider({ children }: { children: React.ReactNode }) {
     return vendor;
   };
 
-  const updateMyVendor = async (patch: Partial<{ nombre: string; categoria: string; ubicacion: string; abierto: boolean }>) => {
+  const reenviarSolicitud = async () => {
+    setMyVendor(await vendorsApi.reenviarSolicitud());
+  };
+
+  const updateMyVendor = async (patch: vendorsApi.VendorPatch) => {
     if (!myVendor) return;
     const updated = await vendorsApi.updateVendor(myVendor.id, patch);
     setMyVendor(updated);
   };
 
   const value = useMemo(
-    () => ({ vendors, loadingVendors, refreshVendors, myVendor, loadingMyVendor, refreshMyVendor, createMyVendor, updateMyVendor }),
+    () => ({ vendors, loadingVendors, refreshVendors, myVendor, loadingMyVendor, refreshMyVendor, createMyVendor, updateMyVendor, reenviarSolicitud }),
     [vendors, loadingVendors, myVendor, loadingMyVendor, refreshVendors, refreshMyVendor]
   );
 

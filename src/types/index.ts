@@ -7,6 +7,7 @@ export interface User {
   carrera?: string;
   rol: UserRole;
   avatarColor: string;
+  esAdmin?: boolean;
 }
 
 export type OrderStatus =
@@ -41,7 +42,14 @@ export interface Vendor {
   emoji: string;
   colorFondo: string;
   abierto: boolean;
+  estadoAprobacion: EstadoAprobacion;
+  // Solo vienen en el negocio propio (/vendors/mine):
+  rfc?: string | null;
+  motivoRechazo?: string | null;
+  solicitadoEn?: number | null;
 }
+
+export type EstadoAprobacion = 'pendiente' | 'aprobado' | 'rechazado';
 
 export interface CartItem {
   product: Product;
@@ -69,4 +77,31 @@ export interface Order {
   metodoPago: 'efectivo' | 'transferencia';
   creadoEn: number;
   notas?: string;
+}
+
+export interface CalculoImpuestos {
+  total: number;
+  base: number;
+  ivaTrasladado: number;
+  iva: number;
+  isr: number;
+  neto: number;
+  tasaIva: number;
+  tasaIsr: number;
+}
+
+export interface VendorStats {
+  zonaHoraria: string;
+  ventasMes: { total: number; pedidos: number; ticketPromedio: number };
+  porDia: { fecha: string; total: number; pedidos: number }[];
+  porDiaSemana: { dia: number; total: number; pedidos: number }[];
+  mejoresCompradores: { nombre: string; pedidos: number; total: number }[];
+  impuestosMes: {
+    conRfc: boolean;
+    tasas: { iva: number; isr: number };
+    retenidoPorCgfood: CalculoImpuestos;
+    aCargoDelVendedor: CalculoImpuestos;
+    total: CalculoImpuestos;
+    porMetodo: (CalculoImpuestos & { metodoPago: string; pedidos: number; retieneCgfood: boolean })[];
+  };
 }

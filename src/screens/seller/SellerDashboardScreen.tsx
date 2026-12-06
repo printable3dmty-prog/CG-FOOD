@@ -9,8 +9,46 @@ import StatusBadge from '../../components/StatusBadge';
 import { useVendors } from '../../context/VendorsContext';
 import * as ordersApi from '../../api/orders';
 import * as productsApi from '../../api/products';
-import { Order, Product } from '../../types';
+import * as vendorsApi from '../../api/vendors';
+import ApprovalBanner from '../../components/ApprovalBanner';
+import TaxCard from '../../components/TaxCard';
+import ColumnChart, { ColumnDatum } from '../../components/charts/ColumnChart';
+import RankedBars from '../../components/charts/RankedBars';
+import { Order, Product, VendorStats } from '../../types';
 import { SellerStackParamList, SellerTabParamList } from '../../navigation/types';
+
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+const money = (n: number) => `$${Math.round(n).toLocaleString('es-MX')}`;
+
+// 'YYYY-MM-DD' -> etiquetas para la gráfica (sin depender de la zona horaria del teléfono).
+function porDiaToColumns(porDia: VendorStats['porDia']): ColumnDatum[] {
+  return porDia.slice(-14).map((d) => {
+    const [y, m, day] = d.fecha.split('-').map(Number);
+    const dow = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+    return {
+      key: d.fecha,
+      axisLabel: String(day),
+      detail: `${DIAS[dow]} ${day} ${MESES[m - 1]} · ${d.pedidos} pedido${d.pedidos === 1 ? '' : 's'}`,
+      value: d.total,
+    };
+  });
+}
+
+function semanaToColumns(semana: VendorStats['porDiaSemana']): ColumnDatum[] {
+  // Lunes primero, como se lee la semana en México.
+  return [1, 2, 3, 4, 5, 6, 0].map((dia) => {
+    const d = semana.find((x) => x.dia === dia)!;
+    return {
+      key: String(dia),
+      axisLabel: DIAS_CORTOS[dia],
+      detail: `${DIAS[dia]} · ${d.pedidos} pedido${d.pedidos === 1 ? '' : 's'}`,
+      value: d.total,
+    };
+  });
+}
 
 type Props = CompositeScreenProps<
   BottomTabScreenProps<SellerTabParamList, 'Panel'>,
@@ -18,9 +56,10 @@ type Props = CompositeScreenProps<
 >;
 
 export default function SellerDashboardScreen({ navigation }: Props) {
-  const { myVendor } = useVendors();
+  const { myVendor, updateMyVendor, reenviarSolicitud } = useVendors();
   const [orders, setOrders] = useState<Order[]>([]);
   const [productos, setProductos] = useState<Product[]>([]);
+  const [stats, setStats] = useState<VendorStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   useFocusEffect(
@@ -28,24 +67,28 @@ export default function SellerDashboardScreen({ navigation }: Props) {
       if (!myVendor) return;
       let cancelled = false;
       setLoading(true);
-      Promise.all([ordersApi.listVendorOrders(), productsApi.listProductsForVendor(myVendor.id)])
-        .then(([o, p]) => {
+      Promise.all([
+        ordersApi.listVendorOrders(),
+        productsApi.listProductsForVendor(myVendor.id),
+        vendorsApi.getMyStats().catch(() => null),
+      ])
+        .then(([o, p, st]) => {
           if (cancelled) return;
           setOrders(o);
           setProductos(p);
+          setStats(st);
         })
+        .catch(() => {})
         .finally(() => {
           if (!cancelled) setLoading(false);
         });
       return () => {
         cancelled = true;
       };
-    }, [myVendor?.id])
+    }, [myVendor?.id, myVendor?.rfc])
   );
 
   const pendientes = orders.filter((o) => o.estado === 'pendiente' || o.estado === 'confirmado' || o.estado === 'preparando');
-  const entregados = orders.filter((o) => o.estado === 'entregado');
-  const ventasHoy = orders.reduce((sum, o) => sum + o.total, 0);
   const activos = productos.filter((p) => p.disponible).length;
 
   if (loading && orders.length === 0) {
@@ -73,14 +116,16 @@ export default function SellerDashboardScreen({ navigation }: Props) {
         </View>
       </View>
 
+      {vendor && <ApprovalBanner vendor={vendor} onReenviar={reenviarSolicitud} />}
+
       <View style={styles.statsRow}>
         <View style={[styles.statCard, shadow.card]}>
           <Text style={styles.statValue}>{pendientes.length}</Text>
           <Text style={styles.statLabel}>Pedidos activos</Text>
         </View>
         <View style={[styles.statCard, shadow.card]}>
-          <Text style={styles.statValue}>${ventasHoy.toFixed(0)}</Text>
-          <Text style={styles.statLabel}>Ventas de hoy</Text>
+          <Text style={styles.statValue}>{money(stats?.ventasMes.total ?? 0)}</Text>
+          <Text style={styles.statLabel}>Ventas del mes</Text>
         </View>
         <View style={[styles.statCard, shadow.card]}>
           <Text style={styles.statValue}>{activos}</Text>
@@ -119,11 +164,56 @@ export default function SellerDashboardScreen({ navigation }: Props) {
         </TouchableOpacity>
       ))}
 
-      <Text style={[styles.sectionTitle, { marginTop: spacing.lg }]}>Entregados hoy</Text>
-      <View style={[styles.deliveredCard, shadow.card]}>
-        <Ionicons name="checkmark-done-circle-outline" size={22} color={colors.accent} />
-        <Text style={styles.deliveredText}>{entregados.length} pedido(s) entregado(s)</Text>
-      </View>
+      {stats && (
+        <>
+          <View style={[styles.card, shadow.card]}>
+            <Text style={styles.cardTitle}>Ventas de los últimos 14 días</Text>
+            <Text style={styles.cardSubtitle}>
+              {stats.ventasMes.pedidos} pedidos entregados este mes · ticket promedio {money(stats.ventasMes.ticketPromedio)}
+            </Text>
+            <ColumnChart
+              data={porDiaToColumns(stats.porDia)}
+              formatValue={money}
+              emptyText="Aún no tienes ventas entregadas en estos días."
+            />
+          </View>
+
+          <View style={[styles.card, shadow.card]}>
+            <Text style={styles.cardTitle}>Días que más vendes</Text>
+            <Text style={styles.cardSubtitle}>Ventas por día de la semana, últimos 90 días</Text>
+            <ColumnChart
+              data={semanaToColumns(stats.porDiaSemana)}
+              formatValue={money}
+              height={110}
+              emptyText="Cuando tengas ventas, aquí verás tus mejores días."
+            />
+          </View>
+
+          <View style={[styles.card, shadow.card]}>
+            <Text style={styles.cardTitle}>Mejores compradores</Text>
+            <Text style={styles.cardSubtitle}>Por monto comprado, últimos 90 días</Text>
+            <RankedBars
+              items={stats.mejoresCompradores.map((c, i) => ({
+                key: `${i}-${c.nombre}`,
+                label: c.nombre,
+                sublabel: `${c.pedidos} pedido${c.pedidos === 1 ? '' : 's'}`,
+                value: c.total,
+              }))}
+              formatValue={money}
+              emptyText="Aún no hay compradores con pedidos entregados."
+            />
+          </View>
+
+          <View style={[styles.card, shadow.card]}>
+            <Text style={styles.cardTitle}>Impuestos del mes (IVA e ISR)</Text>
+            <TaxCard
+              impuestos={stats.impuestosMes}
+              rfc={vendor?.rfc}
+              onGuardarRfc={(rfc) => updateMyVendor({ rfc })}
+            />
+          </View>
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -149,6 +239,9 @@ const styles = StyleSheet.create({
   orderBuyer: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary },
   orderItems: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   orderTotal: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginTop: spacing.lg },
+  cardTitle: { fontSize: fontSize.md, fontWeight: '800', color: colors.textPrimary },
+  cardSubtitle: { fontSize: 11, color: colors.textMuted, marginTop: 2, marginBottom: spacing.md },
   deliveredCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md },
   deliveredText: { fontSize: fontSize.sm, color: colors.textPrimary, fontWeight: '600' },
 });

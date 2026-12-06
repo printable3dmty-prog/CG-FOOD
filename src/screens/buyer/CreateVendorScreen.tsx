@@ -20,6 +20,7 @@ export default function CreateVendorScreen({ navigation }: Props) {
   const [nombre, setNombre] = useState('');
   const [categoria, setCategoria] = useState(CATEGORIES[1]);
   const [ubicacion, setUbicacion] = useState('');
+  const [rfc, setRfc] = useState('');
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   const [error, setError] = useState('');
   const [creando, setCreando] = useState(false);
@@ -34,7 +35,14 @@ export default function CreateVendorScreen({ navigation }: Props) {
     setError('');
     setCreando(true);
     try {
-      await createMyVendor({ nombre: nombre.trim(), categoria, ubicacion: ubicacion.trim(), emoji, aceptaResponsabilidad });
+      await createMyVendor({
+        nombre: nombre.trim(),
+        categoria,
+        ubicacion: ubicacion.trim(),
+        emoji,
+        aceptaResponsabilidad,
+        rfc: rfc.trim().toUpperCase() || undefined,
+      });
       await switchRole('vendedor');
     } catch (err: any) {
       setError(err?.message ?? 'No se pudo crear tu negocio. Intenta de nuevo.');
@@ -51,7 +59,10 @@ export default function CreateVendorScreen({ navigation }: Props) {
     >
     <ScrollView style={styles.container} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
       <Text style={styles.title}>Crea tu negocio</Text>
-      <Text style={styles.subtitle}>Así te van a ver los compradores en la app.</Text>
+      <Text style={styles.subtitle}>
+        Así te van a ver los compradores en la app. Revisaremos tu solicitud en un plazo de 24 a 48 horas hábiles
+        antes de publicarla.
+      </Text>
 
       <Text style={styles.label}>Elige un ícono</Text>
       <View style={styles.emojiRow}>
@@ -81,6 +92,21 @@ export default function CreateVendorScreen({ navigation }: Props) {
       <Text style={styles.label}>¿Dónde te encuentran?</Text>
       <TextInput style={styles.input} placeholder="Ej. Facultad de Ingeniería" placeholderTextColor={colors.textMuted} value={ubicacion} onChangeText={setUbicacion} />
 
+      <Text style={styles.label}>RFC (opcional)</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="Ej. GOMA010203AB1"
+        placeholderTextColor={colors.textMuted}
+        autoCapitalize="characters"
+        maxLength={13}
+        value={rfc}
+        onChangeText={setRfc}
+      />
+      <Text style={styles.hint}>
+        Por ley, la plataforma retiene IVA e ISR de tus ventas en línea: con RFC es IVA 8% e ISR 2.5%; sin RFC, IVA 16%
+        e ISR 20%. Puedes agregarlo después desde tu panel.
+      </Text>
+
       <AcceptCheckbox
         checked={aceptaResponsabilidad}
         onToggle={() => setAceptaResponsabilidad((v) => !v)}
@@ -91,7 +117,7 @@ export default function CreateVendorScreen({ navigation }: Props) {
 
       {error !== '' && <Text style={styles.error}>{error}</Text>}
 
-      <Button label="Crear mi negocio" onPress={crear} loading={creando} style={{ marginTop: spacing.lg }} />
+      <Button label="Enviar solicitud" onPress={crear} loading={creando} style={{ marginTop: spacing.lg }} />
       <Button label="Cancelar" variant="ghost" onPress={() => navigation.goBack()} style={{ marginTop: spacing.sm }} />
       <TermsModal visible={verTerminos} onClose={() => setVerTerminos(false)} />
     </ScrollView>
@@ -139,5 +165,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   catChipActive: { backgroundColor: colors.primary, color: colors.white, borderColor: colors.primary },
+  hint: { fontSize: 11, color: colors.textMuted, marginTop: 6, lineHeight: 16 },
   error: { color: colors.danger, fontSize: fontSize.xs, marginTop: spacing.md, fontWeight: '600' },
 });

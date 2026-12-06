@@ -41,7 +41,17 @@ npm run migrate && npm run seed
 npm run dev
 ```
 
-**Railway:** el servicio del backend debe tener **Root Directory = `backend`** (Settings → Source). Build: `npm run build`, start: `npm start`. Variables: `DATABASE_URL`, `JWT_SECRET`, `UNIVERSITY_EMAIL_DOMAIN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`.
+**Railway:** el servicio del backend debe tener **Root Directory = `backend`** (Settings → Source). Build: `npm run build`, start: `npm run migrate:prod && npm start`. Variables: `DATABASE_URL`, `JWT_SECRET`, `UNIVERSITY_EMAIL_DOMAIN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, `ADMIN_EMAILS` (correos que aprueban vendedores, separados por coma) y opcional `TZ_NEGOCIO` (por defecto `America/Mexico_City`).
+
+## Solicitudes de vendedores
+
+Cada negocio nuevo queda **en revisión** y no aparece para los compradores hasta que un administrador lo aprueba (plazo comunicado: 24 a 48 horas hábiles). Los administradores son los correos de `ADMIN_EMAILS`; en la app ven **Perfil → Solicitudes de vendedores** para aprobar o rechazar (con motivo). El vendedor recibe un correo con la decisión.
+
+## Impuestos (IVA e ISR)
+
+Las tasas están en `backend/src/lib/taxes.ts` (confirmarlas con un contador). El panel del vendedor separa:
+- **Retenido por CG-FOOD**: pagos en línea (métodos en `METODOS_CON_RETENCION`; hoy ninguno, se activará con Mercado Pago).
+- **A cargo del vendedor**: efectivo y transferencia directa, que no pasan por la plataforma.
 
 ## Antes de lanzarla de verdad
 

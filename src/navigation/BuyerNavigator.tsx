@@ -12,6 +12,7 @@ import CartScreen from '../screens/buyer/CartScreen';
 import CheckoutScreen from '../screens/buyer/CheckoutScreen';
 import OrderTrackingScreen from '../screens/buyer/OrderTrackingScreen';
 import CreateVendorScreen from '../screens/buyer/CreateVendorScreen';
+import AdminVendorsScreen from '../screens/buyer/AdminVendorsScreen';
 import { BuyerStackParamList, BuyerTabParamList } from './types';
 
 const Stack = createNativeStackNavigator<BuyerStackParamList>();
@@ -71,6 +72,11 @@ export default function BuyerNavigator() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="BuyerTabs" component={BuyerTabs} />
       <Stack.Screen name="VendorMenu" component={VendorMenuScreen} />
+      <Stack.Screen
+        name="AdminVendors"
+        component={AdminVendorsScreen}
+        options={{ headerShown: true, title: 'Solicitudes de vendedores' }}
+      />
       <Stack.Screen name="Cart" component={CartScreen} options={{ headerShown: true, title: 'Carrito' }} />
       <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ headerShown: true, title: 'Pago' }} />
       <Stack.Screen

@@ -4,7 +4,7 @@ import { pool } from '../db/pool';
 import { generateSixDigitCode, hashCode } from '../lib/codes';
 import { sendVerificationCodeEmail } from '../lib/email';
 import { signToken } from '../lib/jwt';
-import { requireAuth, AuthedRequest } from '../middleware/auth';
+import { requireAuth, AuthedRequest, isAdminEmail } from '../middleware/auth';
 
 const router = Router();
 
@@ -168,6 +168,7 @@ function toPublicUser(row: any) {
     correo: row.correo,
     rol: row.rol,
     avatarColor: row.avatar_color,
+    esAdmin: isAdminEmail(row.correo),
   };
 }
 
