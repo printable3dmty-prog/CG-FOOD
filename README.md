@@ -66,6 +66,23 @@ Cómo funciona:
 - Mercado Pago no ofrece una API pública para enviar SPEI a terceros, así que el administrador hace la transferencia desde su cuenta y la marca en **Perfil → Pagos a vendedores y reembolsos** con la clave de rastreo (el vendedor recibe un correo). Si falla, el saldo regresa al vendedor.
 - Si se cancela un pedido ya pagado, aparece en **Reembolsos**: devuélvelo desde el panel de Mercado Pago y márcalo ahí.
 
+## Mapa y "Cómo llegar"
+
+El vendedor marca su pin en **Panel → Pon tu ubicación en el mapa** (o Perfil → Mi ubicación en el mapa): toca el mapa, arrastra el pin o usa su GPS, y lo cambia cuando quiera. Los compradores ven el mapa en el menú del vendedor y el botón **Cómo llegar**, que abre Google Maps con la ruta caminando (también en el seguimiento del pedido).
+
+El mapa usa módulos nativos (`react-native-maps`, `expo-location`), así que **necesita un APK nuevo** (no llega con `eas update`) y una clave de Google Maps:
+
+1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto (pide una cuenta de facturación; el mapa en apps Android no se cobra por uso).
+2. **APIs y servicios → Biblioteca → Maps SDK for Android → Habilitar**.
+3. **Credenciales → Crear credenciales → Clave de API**. Restríngela a *Apps para Android* con el paquete `com.cgfood.app` y la huella SHA-1 que muestra `eas credentials -p android`.
+4. Guárdala en EAS (no en el repositorio):
+   ```bash
+   eas env:create --name GOOGLE_MAPS_API_KEY --value TU_CLAVE --environment preview --environment production --visibility sensitive
+   ```
+5. Compila e instala el APK nuevo: `eas build -p android --profile preview`.
+
+`app.config.js` lee esa variable al compilar. El centro del mapa cuando el vendedor aún no pone su pin está en `src/lib/mapas.ts` (`CENTRO_CAMPUS`).
+
 ## Aviso de privacidad
 
 El texto está en `src/legal/privacy.ts`. **Llena los datos del responsable** (`RESPONSABLE`: nombre, domicilio y correo) y haz que lo revise un abogado antes de publicar la app.

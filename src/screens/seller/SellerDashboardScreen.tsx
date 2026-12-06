@@ -119,6 +119,17 @@ export default function SellerDashboardScreen({ navigation }: Props) {
 
       {vendor && <ApprovalBanner vendor={vendor} onReenviar={reenviarSolicitud} />}
 
+      <TouchableOpacity style={[styles.locCard, shadow.card]} activeOpacity={0.85} onPress={() => navigation.navigate('SellerLocation')}>
+        <Ionicons name={vendor?.coordenadas ? 'location' : 'location-outline'} size={20} color={colors.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.locTitle}>{vendor?.coordenadas ? 'Tu ubicación en el mapa' : 'Pon tu ubicación en el mapa'}</Text>
+          <Text style={styles.locText} numberOfLines={1}>
+            {vendor?.coordenadas ? `${vendor.ubicacion} · toca para cambiarla` : 'Así los compradores pueden llegar contigo con Google Maps'}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+      </TouchableOpacity>
+
       <View style={styles.statsRow}>
         <View style={[styles.statCard, shadow.card]}>
           <Text style={styles.statValue}>{pendientes.length}</Text>
@@ -239,6 +250,9 @@ const styles = StyleSheet.create({
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.pill },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusPillText: { fontSize: 11, fontWeight: '800' },
+  locCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginTop: spacing.md },
+  locTitle: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary },
+  locText: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   statsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
   statCard: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center' },
   statValue: { fontSize: fontSize.lg, fontWeight: '800', color: colors.primary },

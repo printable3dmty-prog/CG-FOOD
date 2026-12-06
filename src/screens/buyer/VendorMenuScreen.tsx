@@ -12,6 +12,7 @@ import * as vendorsApi from '../../api/vendors';
 import * as productsApi from '../../api/products';
 import { Product, Vendor } from '../../types';
 import { BuyerStackParamList } from '../../navigation/types';
+import VendorLocationMap from '../../components/VendorLocationMap';
 
 type Props = NativeStackScreenProps<BuyerStackParamList, 'VendorMenu'>;
 
@@ -93,6 +94,14 @@ export default function VendorMenuScreen({ route, navigation }: Props) {
               <Ionicons name="location-outline" size={14} color={colors.textSecondary} />
               <Text style={styles.metaText}>{vendor.ubicacion}</Text>
             </View>
+            {vendor.coordenadas && (
+              <VendorLocationMap
+                coordenadas={vendor.coordenadas}
+                nombre={vendor.nombre}
+                referencia={vendor.ubicacion}
+                actualizadaEn={vendor.ubicacionActualizadaEn}
+              />
+            )}
             {!vendor.abierto && (
               <View style={styles.closedBanner}>
                 <Text style={styles.closedBannerText}>Este vendedor está cerrado en este momento</Text>

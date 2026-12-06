@@ -19,6 +19,7 @@ export type SellerStackParamList = {
   SellerTabs: undefined;
   OrderDetail: { orderId: string };
   AddProduct: undefined;
+  SellerLocation: undefined;
 };
 
 export type SellerTabParamList = {

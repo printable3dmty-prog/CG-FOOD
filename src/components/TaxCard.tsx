@@ -100,7 +100,7 @@ export default function TaxCard({ impuestos, rfc, onGuardarRfc }: Props) {
           {retenidoPorCgfood.total > 0 && (
             <Desglose
               titulo="Retenido por CG-FOOD"
-              nota="Pagos en línea: CG-FOOD retiene estos impuestos y te entrega la constancia (CFDI de retenciones)."
+              nota={`Pagos en línea: CG-FOOD retiene estos impuestos y te entrega la constancia (CFDI de retenciones).${conRfc ? " Con RFC solo se retiene la mitad del IVA (8%); el otro 8% lo declaras tú." : ""}`}
               calc={retenidoPorCgfood}
               ivaLabel="IVA retenido"
               isrLabel="ISR retenido"

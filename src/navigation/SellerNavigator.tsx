@@ -10,6 +10,7 @@ import SellerOrdersScreen from '../screens/seller/SellerOrdersScreen';
 import SellerProfileScreen from '../screens/seller/SellerProfileScreen';
 import SellerOrderDetailScreen from '../screens/seller/SellerOrderDetailScreen';
 import AddProductScreen from '../screens/seller/AddProductScreen';
+import SellerLocationScreen from '../screens/seller/SellerLocationScreen';
 import { SellerStackParamList, SellerTabParamList } from './types';
 
 const Stack = createNativeStackNavigator<SellerStackParamList>();
@@ -84,6 +85,11 @@ export default function SellerNavigator() {
         name="AddProduct"
         component={AddProductScreen}
         options={{ headerShown: true, title: 'Nuevo producto', presentation: 'modal' }}
+      />
+      <Stack.Screen
+        name="SellerLocation"
+        component={SellerLocationScreen}
+        options={{ headerShown: true, title: 'Mi ubicación' }}
       />
     </Stack.Navigator>
   );
