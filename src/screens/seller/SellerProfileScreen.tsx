@@ -4,10 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import Button from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
+import TermsModal from '../../components/TermsModal';
 import { useVendors } from '../../context/VendorsContext';
 
 export default function SellerProfileScreen() {
   const { user, logout, switchRole } = useAuth();
+  const [verTerminos, setVerTerminos] = useState(false);
   const { myVendor, updateMyVendor } = useVendors();
   const [togglingOpen, setTogglingOpen] = useState(false);
 
@@ -70,8 +72,9 @@ export default function SellerProfileScreen() {
           { icon: 'time-outline', label: 'Horarios de atención' },
           { icon: 'cash-outline', label: 'Métodos de pago que acepto' },
           { icon: 'help-circle-outline', label: 'Ayuda y soporte' },
+          { icon: 'document-text-outline', label: 'Términos y condiciones', onPress: () => setVerTerminos(true) },
         ].map((item) => (
-          <TouchableOpacity key={item.label} style={styles.menuItem}>
+          <TouchableOpacity key={item.label} style={styles.menuItem} onPress={'onPress' in item ? item.onPress : undefined}>
             <Ionicons name={item.icon as any} size={20} color={colors.textSecondary} />
             <Text style={styles.menuLabel}>{item.label}</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
@@ -80,6 +83,7 @@ export default function SellerProfileScreen() {
       </View>
 
       <Button label="Cerrar sesión" variant="outline" onPress={logout} style={{ marginTop: spacing.xl }} />
+      <TermsModal visible={verTerminos} onClose={() => setVerTerminos(false)} />
     </ScrollView>
   );
 }

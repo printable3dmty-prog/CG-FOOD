@@ -12,6 +12,8 @@ import {
 import { colors, radius, spacing, fontSize } from '../../theme/theme';
 import Button from '../../components/Button';
 import { useAuth, UNIVERSITY_EMAIL_DOMAIN } from '../../context/AuthContext';
+import AcceptCheckbox from '../../components/AcceptCheckbox';
+import TermsModal from '../../components/TermsModal';
 
 export default function LoginScreen() {
   const { requestCode, verifyCode, isLoading, error } = useAuth();
@@ -19,6 +21,8 @@ export default function LoginScreen() {
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [code, setCode] = useState('');
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
+  const [verTerminos, setVerTerminos] = useState(false);
 
   const handleRequestCode = async () => {
     const ok = await requestCode(nombre, correo);
@@ -70,12 +74,21 @@ export default function LoginScreen() {
               Te vamos a mandar un código de verificación a ese correo.
             </Text>
 
+            <AcceptCheckbox
+              checked={aceptaTerminos}
+              onToggle={() => setAceptaTerminos((v) => !v)}
+              label="Acepto los"
+              linkLabel="términos y condiciones de uso"
+              onPressLink={() => setVerTerminos(true)}
+            />
+
             {error && <Text style={styles.error}>{error}</Text>}
 
             <Button
               label="Enviarme un código"
               onPress={handleRequestCode}
               loading={isLoading}
+              disabled={!aceptaTerminos}
               style={{ marginTop: spacing.md }}
             />
           </View>
@@ -109,9 +122,10 @@ export default function LoginScreen() {
         )}
 
         <Text style={styles.footerNote}>
-          Al continuar aceptas que tu correo se use únicamente para verificar tu pertenencia al campus.
+          Tu correo se usa únicamente para verificar tu pertenencia al campus.
         </Text>
       </ScrollView>
+      <TermsModal visible={verTerminos} onClose={() => setVerTerminos(false)} />
     </KeyboardAvoidingView>
   );
 }

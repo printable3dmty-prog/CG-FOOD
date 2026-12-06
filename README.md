@@ -50,6 +50,16 @@ npm run dev
 - **Identificador de la app**: `app.json` → `android.package` / `ios.bundleIdentifier` (hoy `com.cgfood.app`).
 - **Ícono y splash**: archivos en `assets/`.
 
+## Mandar actualizaciones
+
+- **Solo código de la app** (pantallas, textos, lógica en `src/`): sin APK nuevo, con EAS Update. La app la descarga sola al abrirse.
+  ```
+  eas update --branch preview --message "Qué cambió"
+  ```
+  Llega a los APK compilados con el perfil `preview` (canal `preview`) que tengan la misma `version` de `app.json`.
+- **Cambios nativos** (librerías nativas, ícono, nombre, permisos, versión de Expo): sube `version` en `app.json` y compila un APK nuevo con `eas build -p android --profile preview`.
+- **Backend**: se despliega solo en Railway al subir a `main`.
+
 ## Cómo generar el APK instalable
 
 Este entorno de trabajo no tiene el SDK de Android instalado, así que el APK no se generó automáticamente aquí. Para obtenerlo, la forma más simple es con **EAS Build** (servicio gratuito de Expo que compila en la nube):

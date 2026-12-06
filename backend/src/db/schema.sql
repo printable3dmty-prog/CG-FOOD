@@ -83,3 +83,9 @@ CREATE TABLE IF NOT EXISTS order_items (
 );
 
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+
+-- Aceptación de términos y condiciones (registro legal de qué versión aceptó cada quien y cuándo).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;
+-- Momento en que el vendedor aceptó ser responsable de la higiene y salubridad de sus alimentos.
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS responsabilidad_aceptada_at TIMESTAMPTZ;

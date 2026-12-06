@@ -7,6 +7,8 @@ import { useVendors } from '../../context/VendorsContext';
 import { useAuth } from '../../context/AuthContext';
 import { CATEGORIES } from '../../data/mockData';
 import { BuyerStackParamList } from '../../navigation/types';
+import AcceptCheckbox from '../../components/AcceptCheckbox';
+import TermsModal from '../../components/TermsModal';
 
 type Props = NativeStackScreenProps<BuyerStackParamList, 'CreateVendor'>;
 
@@ -21,15 +23,18 @@ export default function CreateVendorScreen({ navigation }: Props) {
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   const [error, setError] = useState('');
   const [creando, setCreando] = useState(false);
+  const [aceptaResponsabilidad, setAceptaResponsabilidad] = useState(false);
+  const [verTerminos, setVerTerminos] = useState(false);
 
   const crear = async () => {
     if (!nombre.trim()) return setError('Ponle un nombre a tu negocio.');
     if (!ubicacion.trim()) return setError('Dinos dónde te encuentran en el campus.');
+    if (!aceptaResponsabilidad) return setError('Debes aceptar la responsabilidad sobre tus alimentos para vender.');
 
     setError('');
     setCreando(true);
     try {
-      await createMyVendor({ nombre: nombre.trim(), categoria, ubicacion: ubicacion.trim(), emoji });
+      await createMyVendor({ nombre: nombre.trim(), categoria, ubicacion: ubicacion.trim(), emoji, aceptaResponsabilidad });
       await switchRole('vendedor');
     } catch (err: any) {
       setError(err?.message ?? 'No se pudo crear tu negocio. Intenta de nuevo.');
@@ -76,10 +81,19 @@ export default function CreateVendorScreen({ navigation }: Props) {
       <Text style={styles.label}>¿Dónde te encuentran?</Text>
       <TextInput style={styles.input} placeholder="Ej. Facultad de Ingeniería" placeholderTextColor={colors.textMuted} value={ubicacion} onChangeText={setUbicacion} />
 
+      <AcceptCheckbox
+        checked={aceptaResponsabilidad}
+        onToggle={() => setAceptaResponsabilidad((v) => !v)}
+        label="Declaro que soy el único responsable de la higiene, salubridad, ingredientes y alérgenos de los alimentos que venda, y de cualquier afectación que causen, conforme a los"
+        linkLabel="términos y condiciones"
+        onPressLink={() => setVerTerminos(true)}
+      />
+
       {error !== '' && <Text style={styles.error}>{error}</Text>}
 
       <Button label="Crear mi negocio" onPress={crear} loading={creando} style={{ marginTop: spacing.lg }} />
       <Button label="Cancelar" variant="ghost" onPress={() => navigation.goBack()} style={{ marginTop: spacing.sm }} />
+      <TermsModal visible={verTerminos} onClose={() => setVerTerminos(false)} />
     </ScrollView>
     </KeyboardAvoidingView>
   );

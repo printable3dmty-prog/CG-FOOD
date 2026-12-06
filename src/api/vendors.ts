@@ -58,6 +58,7 @@ export interface CreateVendorInput {
   ubicacion: string;
   emoji?: string;
   colorFondo?: string;
+  aceptaResponsabilidad: boolean;
 }
 
 export async function createVendor(input: CreateVendorInput): Promise<Vendor> {
