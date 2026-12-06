@@ -8,11 +8,12 @@
   },
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
-    "build": "tsc",
+    "build": "tsc && node -e \"require('fs').copyFileSync('src/db/schema.sql','dist/db/schema.sql')\"",
     "start": "node dist/server.js",
     "migrate": "ts-node --transpile-only src/db/migrate.ts",
     "seed": "ts-node --transpile-only src/db/seed.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "migrate:prod": "node dist/db/migrate.js"
   },
   "keywords": [],
   "author": "",
