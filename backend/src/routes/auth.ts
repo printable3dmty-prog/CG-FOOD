@@ -10,8 +10,10 @@ const router = Router();
 
 const UNIVERSITY_EMAIL_DOMAIN = (process.env.UNIVERSITY_EMAIL_DOMAIN || '@estudiantes.uni.edu.mx').toLowerCase();
 
-// Máximo de códigos que se pueden pedir por correo en una ventana de 24 horas.
-const MAX_CODES_PER_DAY = 3;
+// Máximo de códigos SIN USAR que se pueden pedir por correo en 24 horas. Los que sí se usaron
+// para entrar no cuentan, así que cerrar sesión y volver a entrar nunca bloquea a nadie;
+// solo frena a quien pide códigos una y otra vez sin usarlos.
+const MAX_CODES_PER_DAY = 5;
 
 // Intentos fallidos permitidos por código antes de bloquearlo (evita adivinar el código de 6 dígitos).
 const MAX_VERIFY_ATTEMPTS = 5;
@@ -33,12 +35,13 @@ router.post('/request-code', async (req, res) => {
   }
 
   const { rows: recent } = await pool.query(
-    `SELECT COUNT(*)::int AS total FROM email_codes WHERE correo = $1 AND created_at > now() - interval '24 hours'`,
+    `SELECT COUNT(*)::int AS total FROM email_codes
+     WHERE correo = $1 AND consumed = false AND created_at > now() - interval '24 hours'`,
     [correo]
   );
   if (recent[0].total >= MAX_CODES_PER_DAY) {
     return res.status(429).json({
-      error: `Ya pediste ${MAX_CODES_PER_DAY} códigos hoy. Intenta de nuevo mañana o usa el último código que te llegó.`,
+      error: `Pediste ${MAX_CODES_PER_DAY} códigos sin usarlos. Usa el último que te llegó (vale 10 minutos) o intenta de nuevo más tarde.`,
     });
   }
 
