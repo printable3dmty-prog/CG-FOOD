@@ -226,3 +226,28 @@ CREATE TABLE IF NOT EXISTS order_mensajes (
 CREATE INDEX IF NOT EXISTS idx_order_mensajes_order ON order_mensajes(order_id, created_at);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS chat_leido_comprador_at TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS chat_leido_vendedor_at TIMESTAMPTZ;
+
+-- Banner del negocio (imagen ancha arriba de su menú). Solo se guarda la versión aprobada.
+CREATE TABLE IF NOT EXISTS vendor_banners (
+  vendor_id   UUID PRIMARY KEY REFERENCES vendors(id) ON DELETE CASCADE,
+  mime        TEXT NOT NULL,
+  datos       BYTEA NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS banner_actualizado_at TIMESTAMPTZ;
+
+-- Imágenes que suben los vendedores (fotos de productos y banners) esperando revisión del equipo.
+CREATE TABLE IF NOT EXISTS imagenes_revision (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tipo         TEXT NOT NULL CHECK (tipo IN ('producto', 'banner')),
+  ref_id       UUID NOT NULL,           -- id del producto o del negocio
+  vendor_id    UUID NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+  mime         TEXT NOT NULL,
+  datos        BYTEA,                   -- se borra al decidir
+  estado       TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'aprobada', 'rechazada')),
+  motivo       TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+  revisado_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_imagenes_revision_estado ON imagenes_revision(estado, created_at);
+CREATE INDEX IF NOT EXISTS idx_imagenes_revision_ref ON imagenes_revision(tipo, ref_id, created_at DESC);

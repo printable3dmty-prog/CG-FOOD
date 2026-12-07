@@ -6,6 +6,7 @@ import { calcularImpuestos, calcularImpuestosDirectos, METODOS_CON_RETENCION, RF
 import { esClabeValida, enmascararClabe } from '../lib/clabe';
 import { COMISION, UMBRAL_LIQUIDACION, saldoPorLiquidar } from '../lib/liquidaciones';
 import { nombreCorto } from '../lib/calificaciones';
+import { EstadoRevision, leerImagen, mandarARevision, revisiones } from '../lib/imagenes';
 
 const router = Router();
 
@@ -37,7 +38,44 @@ router.get('/tarifas', (_req, res) => {
 router.get('/mine', requireAuth, async (req: AuthedRequest, res) => {
   const { rows } = await pool.query(`SELECT * FROM vendors WHERE owner_user_id = $1 LIMIT 1`, [req.userId]);
   if (rows.length === 0) return res.status(404).json({ error: 'Aún no tienes un negocio registrado.' });
-  res.json({ vendor: toPublicVendor(rows[0], true) });
+  res.json({ vendor: await vendorDelDueno(rows[0]) });
+});
+
+// ===== Banner del negocio =====
+
+const bannerSchema = z.object({ base64: z.string().min(100) });
+
+// El dueño sube un banner nuevo: queda en revisión del equipo (24 a 48 h).
+router.put('/mine/banner', requireAuth, async (req: AuthedRequest, res) => {
+  const parsed = bannerSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Imagen inválida.' });
+  const { rows } = await pool.query(`SELECT * FROM vendors WHERE owner_user_id = $1 LIMIT 1`, [req.userId]);
+  if (rows.length === 0) return res.status(404).json({ error: 'Aún no tienes un negocio registrado.' });
+  const img = leerImagen(parsed.data.base64);
+  if ('error' in img) return res.status(img.status).json({ error: img.error });
+  await mandarARevision('banner', rows[0].id, rows[0].id, img);
+  res.json({ vendor: await vendorDelDueno(rows[0]) });
+});
+
+// Quitar el banner es inmediato (no necesita revisión).
+router.delete('/mine/banner', requireAuth, async (req: AuthedRequest, res) => {
+  const { rows } = await pool.query(
+    `UPDATE vendors SET banner_actualizado_at = NULL WHERE owner_user_id = $1 RETURNING *`,
+    [req.userId]
+  );
+  if (rows.length === 0) return res.status(404).json({ error: 'Aún no tienes un negocio registrado.' });
+  await pool.query(`DELETE FROM vendor_banners WHERE vendor_id = $1`, [rows[0].id]);
+  await pool.query(`DELETE FROM imagenes_revision WHERE tipo = 'banner' AND ref_id = $1 AND estado = 'pendiente'`, [rows[0].id]);
+  res.json({ vendor: { ...toPublicVendor(rows[0], true), bannerRevision: null } });
+});
+
+// Pública y cacheable para siempre: la URL cambia (?v=) cada vez que se aprueba uno nuevo.
+router.get('/:id/banner', async (req, res) => {
+  const { rows } = await pool.query(`SELECT mime, datos FROM vendor_banners WHERE vendor_id = $1`, [req.params.id]);
+  if (rows.length === 0) return res.status(404).json({ error: 'Sin banner.' });
+  res.setHeader('Content-Type', rows[0].mime);
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.send(rows[0].datos);
 });
 
 // Estadísticas del negocio del usuario: ventas por día, por día de la semana,
@@ -162,7 +200,7 @@ router.post('/mine/reenviar', requireAuth, async (req: AuthedRequest, res) => {
     [req.userId]
   );
   if (rows.length === 0) return res.status(409).json({ error: 'Tu solicitud no está rechazada.' });
-  res.json({ vendor: toPublicVendor(rows[0], true) });
+  res.json({ vendor: await vendorDelDueno(rows[0]) });
 });
 
 // Últimas reseñas del negocio (las que traen comentario primero).
@@ -332,8 +370,14 @@ router.patch('/:id', requireAuth, async (req: AuthedRequest, res) => {
 
   values.push(req.params.id);
   const { rows } = await pool.query(`UPDATE vendors SET ${sets.join(', ')} WHERE id = $${i} RETURNING *`, values);
-  res.json({ vendor: toPublicVendor(rows[0], true) });
+  res.json({ vendor: await vendorDelDueno(rows[0]) });
 });
+
+// Lo que ve el dueño de su negocio, incluido si su banner está en revisión.
+async function vendorDelDueno(row: any) {
+  const rev = await revisiones('banner', [row.id]);
+  return { ...toPublicVendor(row, true), bannerRevision: (rev.get(row.id) ?? null) as EstadoRevision | null };
+}
 
 // La pre-orden está activa mientras no llegue la hora de llegada.
 export function estadoPreorden(row: { llegada_at?: Date | string | null }) {
@@ -362,6 +406,7 @@ export function toPublicVendor(row: any, privado = false) {
     coordenadas: row.lat != null && row.lng != null ? { lat: Number(row.lat), lng: Number(row.lng) } : null,
     ubicacionActualizadaEn: row.ubicacion_actualizada_at ? new Date(row.ubicacion_actualizada_at).getTime() : null,
     ...estadoPreorden(row),
+    bannerUrl: row.banner_actualizado_at ? `/vendors/${row.id}/banner?v=${new Date(row.banner_actualizado_at).getTime()}` : null,
     aceptaRecoger: row.acepta_recoger ?? true,
     aceptaDomicilio: row.acepta_domicilio ?? false,
   };

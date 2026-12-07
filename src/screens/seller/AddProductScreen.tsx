@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize } from '../../theme/theme';
 import Button from '../../components/Button';
@@ -45,6 +45,7 @@ export default function AddProductScreen({ navigation }: Props) {
       if (foto) {
         try {
           await productsApi.subirFoto(creado.id, foto.base64);
+          Alert.alert('Producto guardado', 'La foto se publica cuando nuestro equipo la revise (24 a 48 horas). Mientras, se muestra el ícono.');
         } catch {
           // el producto ya quedó guardado; la foto se puede poner desde el menú
         }
@@ -78,7 +79,7 @@ export default function AddProductScreen({ navigation }: Props) {
               Quitar foto
             </Text>
           )}
-          <Text style={styles.fotoHint}>Una foto real vende más. Si no pones una, se muestra el ícono.</Text>
+          <Text style={styles.fotoHint}>Una foto real vende más. La revisamos en 24 a 48 h antes de publicarla; mientras, se muestra el ícono.</Text>
         </View>
       </View>
 

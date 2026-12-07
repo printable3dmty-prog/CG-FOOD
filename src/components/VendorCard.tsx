@@ -1,16 +1,21 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Vendor } from '../types';
 import { colors, radius, spacing, fontSize, shadow } from '../theme/theme';
 import { RatingLabel } from './Stars';
 import { formatoHora } from '../lib/horas';
+import { urlFoto } from '../lib/fotos';
 
 export default function VendorCard({ vendor, onPress }: { vendor: Vendor; onPress: () => void }) {
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={[styles.card, shadow.card]}>
       <View style={[styles.emojiWrap, { backgroundColor: vendor.colorFondo }]}>
-        <Text style={styles.emoji}>{vendor.emoji}</Text>
+        {vendor.bannerUrl ? (
+          <Image source={{ uri: urlFoto(vendor.bannerUrl)! }} style={styles.portada} resizeMode="cover" accessibilityIgnoresInvertColors />
+        ) : (
+          <Text style={styles.emoji}>{vendor.emoji}</Text>
+        )}
         {vendor.preorden ? (
           <View style={styles.preordenBadge}>
             <Text style={styles.preordenBadgeText}>PRE-ORDEN</Text>
@@ -66,6 +71,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   emoji: { fontSize: 34 },
+  portada: { width: '100%', height: '100%' },
   closedOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.overlay,

@@ -64,3 +64,14 @@ export async function listResenas(vendorId: string): Promise<Resena[]> {
   const data = await api.get<{ resenas: Resena[] }>(`/vendors/${vendorId}/resenas`, { auth: false });
   return data.resenas;
 }
+
+// El banner nuevo queda en revisión del equipo (24 a 48 h) antes de publicarse.
+export async function subirBanner(base64: string): Promise<Vendor> {
+  const data = await api.put<{ vendor: VendorResponse }>('/vendors/mine/banner', { base64 });
+  return toVendor(data.vendor);
+}
+
+export async function quitarBanner(): Promise<Vendor> {
+  const data = await api.delete<{ vendor: VendorResponse }>('/vendors/mine/banner');
+  return toVendor(data.vendor);
+}

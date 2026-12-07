@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import Stars, { RatingLabel } from '../../components/Stars';
 import { cuandoLlega } from '../../lib/horas';
 import { BuyerStackParamList } from '../../navigation/types';
 import VendorLocationMap from '../../components/VendorLocationMap';
+import { urlFoto } from '../../lib/fotos';
 
 type Props = NativeStackScreenProps<BuyerStackParamList, 'VendorMenu'>;
 
@@ -86,8 +87,12 @@ export default function VendorMenuScreen({ route, navigation }: Props) {
             <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
               <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
             </TouchableOpacity>
-            <View style={[styles.banner, { backgroundColor: vendor.colorFondo }]}>
-              <Text style={styles.bannerEmoji}>{vendor.emoji}</Text>
+            <View style={[styles.banner, { backgroundColor: vendor.colorFondo }, vendor.bannerUrl ? styles.bannerFoto : null]}>
+              {vendor.bannerUrl ? (
+                <Image source={{ uri: urlFoto(vendor.bannerUrl)! }} style={styles.bannerImg} resizeMode="cover" accessibilityIgnoresInvertColors />
+              ) : (
+                <Text style={styles.bannerEmoji}>{vendor.emoji}</Text>
+              )}
             </View>
             <Text style={styles.nombre}>{vendor.nombre}</Text>
             <View style={styles.metaRow}>
@@ -215,6 +220,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: spacing.md,
   },
+  bannerFoto: { height: undefined, aspectRatio: 16 / 9, overflow: 'hidden' },
+  bannerImg: { width: '100%', height: '100%' },
   bannerEmoji: { fontSize: 56 },
   nombre: { fontSize: fontSize.xl, fontWeight: '800', color: colors.textPrimary },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6, flexWrap: 'wrap' },
