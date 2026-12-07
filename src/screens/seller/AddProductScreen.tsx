@@ -9,19 +9,20 @@ import { CATEGORIES } from '../../data/mockData';
 import { SellerStackParamList } from '../../navigation/types';
 import PriceCalculator from '../../components/PriceCalculator';
 import ProductImage from '../../components/ProductImage';
-import { elegirFoto, FotoLista } from '../../lib/fotos';
+import { elegirFoto, FotoLista, textoRevision } from '../../lib/fotos';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'AddProduct'>;
 
 const EMOJIS = ['🍛', '🌮', '🍜', '🥗', '🍰', '🥤', '☕', '🍟', '🍕', '🍔'];
 
-export default function AddProductScreen({ navigation }: Props) {
+export default function AddProductScreen({ navigation, route }: Props) {
   const { myVendor } = useVendors();
-  const [nombre, setNombre] = useState('');
-  const [descripcion, setDescripcion] = useState('');
-  const [precio, setPrecio] = useState<number | null>(null);
-  const [categoria, setCategoria] = useState(CATEGORIES[1]);
-  const [emoji, setEmoji] = useState(EMOJIS[0]);
+  const editando = route.params?.product ?? null; // si viene, se edita ese producto
+  const [nombre, setNombre] = useState(editando?.nombre ?? '');
+  const [descripcion, setDescripcion] = useState(editando && editando.descripcion !== 'Sin descripción' ? editando.descripcion : '');
+  const [precio, setPrecio] = useState<number | null>(editando?.precio ?? null);
+  const [categoria, setCategoria] = useState(editando?.categoria ?? CATEGORIES[1]);
+  const [emoji, setEmoji] = useState(editando?.emoji ?? EMOJIS[0]);
   const [foto, setFoto] = useState<FotoLista | null>(null);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -34,18 +35,24 @@ export default function AddProductScreen({ navigation }: Props) {
     setError('');
     setGuardando(true);
     try {
-      const creado = await productsApi.createProduct({
-        vendorId: myVendor.id,
+      const datos = {
         nombre: nombre.trim(),
         descripcion: descripcion.trim() || 'Sin descripción',
         precio,
         categoria,
         emoji,
-      });
+      };
+      // Nombre, descripción y precio se cambian al instante; solo la foto pasa por revisión.
+      const guardado = editando
+        ? await productsApi.updateProduct(editando.id, datos)
+        : await productsApi.createProduct({ vendorId: myVendor.id, ...datos });
       if (foto) {
         try {
-          await productsApi.subirFoto(creado.id, foto.base64);
-          Alert.alert('Producto guardado', 'La foto se publica cuando nuestro equipo la revise (24 a 48 horas). Mientras, se muestra el ícono.');
+          await productsApi.subirFoto(guardado.id, foto.base64);
+          Alert.alert(
+            editando ? 'Cambios guardados' : 'Producto guardado',
+            `La foto nueva se publica cuando nuestro equipo la revise (24 a 48 horas). Mientras, se muestra ${editando?.fotoUrl ? 'la anterior' : 'el ícono'}.`
+          );
         } catch {
           // el producto ya quedó guardado; la foto se puede poner desde el menú
         }
@@ -65,18 +72,23 @@ export default function AddProductScreen({ navigation }: Props) {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 24}
     >
     <ScrollView style={styles.container} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
-      <Text style={styles.title}>Nuevo producto</Text>
+      <Text style={styles.title}>{editando ? 'Editar producto' : 'Nuevo producto'}</Text>
 
       <Text style={styles.label}>Foto (opcional)</Text>
       <View style={styles.fotoRow}>
-        <ProductImage emoji={emoji} uriLocal={foto?.uri} size={84} />
+        <ProductImage emoji={emoji} uriLocal={foto?.uri} fotoUrl={editando?.fotoUrl} size={84} />
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={styles.fotoLink} onPress={async () => setFoto((await elegirFoto()) ?? foto)}>
-            {foto ? 'Cambiar foto' : 'Tomar o elegir foto'}
+            {foto || editando?.fotoUrl ? 'Cambiar foto' : 'Tomar o elegir foto'}
           </Text>
           {foto && (
             <Text style={[styles.fotoLink, { color: colors.textSecondary }]} onPress={() => setFoto(null)}>
               Quitar foto
+            </Text>
+          )}
+          {!foto && !!editando?.fotoRevision && (
+            <Text style={[styles.fotoHint, { color: editando.fotoRevision.estado === 'rechazada' ? colors.danger : colors.textSecondary, fontWeight: '700' }]}>
+              Foto nueva: {textoRevision(editando.fotoRevision)}
             </Text>
           )}
           <Text style={styles.fotoHint}>Una foto real vende más. La revisamos en 24 a 48 h antes de publicarla; mientras, se muestra el ícono.</Text>
@@ -97,13 +109,13 @@ export default function AddProductScreen({ navigation }: Props) {
       </View>
 
       <Text style={styles.label}>Nombre</Text>
-      <TextInput style={styles.input} placeholder="Ej. Torta de jamón" placeholderTextColor={colors.textMuted} value={nombre} onChangeText={setNombre} />
+      <TextInput style={styles.input} placeholder="Ej. Torta de jamón" placeholderTextColor={colors.textMuted} value={nombre} onChangeText={setNombre} maxLength={60} />
 
       <Text style={styles.label}>Descripción</Text>
-      <TextInput style={styles.input} placeholder="Ingredientes o detalles" placeholderTextColor={colors.textMuted} value={descripcion} onChangeText={setDescripcion} />
+      <TextInput style={styles.input} placeholder="Ingredientes, tamaño o qué incluye" placeholderTextColor={colors.textMuted} value={descripcion} onChangeText={setDescripcion} maxLength={300} multiline />
 
       <Text style={styles.label}>Precio (MXN)</Text>
-      <PriceCalculator conRfc={!!myVendor?.rfc} onChangePrecio={setPrecio} />
+      <PriceCalculator conRfc={!!myVendor?.rfc} onChangePrecio={setPrecio} precioInicial={editando?.precio} />
 
       <Text style={styles.label}>Categoría</Text>
       <View style={styles.catRow}>
@@ -120,7 +132,7 @@ export default function AddProductScreen({ navigation }: Props) {
 
       {error !== '' && <Text style={styles.error}>{error}</Text>}
 
-      <Button label="Guardar producto" onPress={guardar} loading={guardando} style={{ marginTop: spacing.lg }} />
+      <Button label={editando ? 'Guardar cambios' : 'Guardar producto'} onPress={guardar} loading={guardando} style={{ marginTop: spacing.lg }} />
     </ScrollView>
     </KeyboardAvoidingView>
   );

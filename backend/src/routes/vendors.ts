@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { MENSAJE_FILTRO, sinPalabrasProhibidas } from '../lib/filtro';
 import { z } from 'zod';
 import { pool } from '../db/pool';
 import { requireAuth, AuthedRequest } from '../middleware/auth';
@@ -241,10 +242,10 @@ const rfcSchema = z
   .refine((v) => v === '' || RFC_REGEX.test(v), 'RFC inválido. Revisa que tenga 12 o 13 caracteres.');
 
 const createVendorSchema = z.object({
-  nombre: z.string().trim().min(1),
+  nombre: z.string().trim().min(1).max(60).refine(sinPalabrasProhibidas, MENSAJE_FILTRO),
   tipo: z.enum(['estudiante', 'negocio']).default('estudiante'),
   categoria: z.string().trim().min(1),
-  ubicacion: z.string().trim().min(1),
+  ubicacion: z.string().trim().min(1).max(120).refine(sinPalabrasProhibidas, MENSAJE_FILTRO),
   emoji: z.string().trim().min(1).default('🍽️'),
   colorFondo: z.string().trim().min(1).default('#FFE8DE'),
   // Declaración del vendedor de que es responsable de la higiene y salubridad de sus alimentos.
@@ -281,9 +282,9 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
 });
 
 const updateVendorSchema = z.object({
-  nombre: z.string().trim().min(1).optional(),
+  nombre: z.string().trim().min(1).max(60).refine(sinPalabrasProhibidas, MENSAJE_FILTRO).optional(),
   categoria: z.string().trim().min(1).optional(),
-  ubicacion: z.string().trim().min(1).optional(),
+  ubicacion: z.string().trim().min(1).max(120).refine(sinPalabrasProhibidas, MENSAJE_FILTRO).optional(),
   abierto: z.boolean().optional(),
   rfc: rfcSchema.optional(),
   clabe: z

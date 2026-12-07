@@ -97,8 +97,16 @@ export default function SellerMenuScreen({ navigation }: Props) {
                 {subiendo === item.id ? <ActivityIndicator size="small" color={colors.white} /> : <Ionicons name="camera" size={12} color={colors.white} />}
               </View>
             </TouchableOpacity>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.nombre}>{item.nombre}</Text>
+            <TouchableOpacity
+              style={{ flex: 1 }}
+              onPress={() => navigation.navigate('AddProduct', { product: item })}
+              accessibilityLabel={`Editar ${item.nombre}`}
+              activeOpacity={0.7}
+            >
+              <View style={styles.nombreFila}>
+                <Text style={[styles.nombre, { flexShrink: 1 }]}>{item.nombre}</Text>
+                <Ionicons name="create-outline" size={16} color={colors.textSecondary} />
+              </View>
               <Text style={styles.precio}>${item.precio.toFixed(0)}</Text>
               {!!item.fotoRevision && (
                 <Text style={[styles.revision, item.fotoRevision.estado === 'rechazada' && styles.revisionMal]} numberOfLines={2}>
@@ -106,7 +114,7 @@ export default function SellerMenuScreen({ navigation }: Props) {
                   {textoRevision(item.fotoRevision)?.replace(/^./, (c) => c.toLowerCase())}
                 </Text>
               )}
-            </View>
+            </TouchableOpacity>
             <View style={styles.rightCol}>
               <Switch
                 value={item.disponible}
@@ -133,6 +141,7 @@ export default function SellerMenuScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  nombreFila: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   revision: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
   revisionMal: { color: colors.danger },
   container: { flex: 1, backgroundColor: colors.background },
