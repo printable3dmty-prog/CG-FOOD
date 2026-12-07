@@ -19,7 +19,8 @@ export default function RootNavigator() {
   const abrirAviso = useCallback(
     (datos: DatosAviso) => {
       if (!datos?.orderId) return;
-      const ruta = datos.tipo === 'pedido_vendedor' ? 'OrderDetail' : datos.tipo === 'pedido' ? 'OrderTracking' : null;
+      const ruta =
+        datos.tipo === 'pedido_vendedor' ? 'OrderDetail' : datos.tipo === 'pedido' ? 'OrderTracking' : datos.tipo === 'chat' ? 'Chat' : null;
       if (!ruta) return;
       if (!navigationRef.isReady() || !user) {
         pendiente.current = datos;

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { verifyToken } from '../lib/jwt';
+import { isPanelToken, verifyToken } from '../lib/jwt';
 
 export interface AuthedRequest extends Request {
   userId?: string;
@@ -53,4 +53,12 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
   } catch {
     return res.status(401).json({ error: 'Token inválido o expirado. Inicia sesión de nuevo.' });
   }
+}
+
+// Rutas de administración: entra el panel web (con su contraseña) o un usuario de la app
+// cuyo correo esté en ADMIN_EMAILS.
+export function requireAdminOPanel(req: AuthedRequest, res: Response, next: NextFunction) {
+  const header = req.headers.authorization;
+  if (header?.startsWith('Bearer ') && isPanelToken(header.slice('Bearer '.length))) return next();
+  requireAuth(req, res, () => requireAdmin(req, res, next));
 }

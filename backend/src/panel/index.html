@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>CG Food · Panel</title>
+  <link rel="stylesheet" href="/panel/panel.css">
+</head>
+<body>
+  <section id="login" class="login" hidden>
+    <form id="login-form" class="card login-card">
+      <h1>CG Food · Panel</h1>
+      <p class="muted">Equipo de revisión</p>
+      <label for="password">Contraseña</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="btn primary">Entrar</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <header class="top">
+      <strong>CG Food · Panel</strong>
+      <nav id="tabs" role="tablist">
+        <button data-tab="imagenes" role="tab">Imágenes <span class="badge" id="n-imagenes"></span></button>
+        <button data-tab="negocios" role="tab">Negocios <span class="badge" id="n-negocios"></span></button>
+        <button data-tab="liquidaciones" role="tab">Pagos a vendedores <span class="badge" id="n-liquidaciones"></span></button>
+        <button data-tab="reembolsos" role="tab">Reembolsos <span class="badge" id="n-reembolsos"></span></button>
+      </nav>
+      <button id="salir" class="btn">Salir</button>
+    </header>
+    <p id="aviso" class="aviso" hidden></p>
+    <main id="contenido"></main>
+  </section>
+
+  <script src="/panel/panel.js"></script>
+</body>
+</html>

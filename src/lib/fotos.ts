@@ -1,5 +1,5 @@
-// Fotos de productos: se eligen de la galería o se toman con la cámara, se recortan en cuadro
-// y se reducen a 800 px en JPEG antes de subirlas (≈ 50-150 KB), para no gastar datos.
+// Fotos de productos y banners: se eligen de la galería o se toman con la cámara, se recortan
+// (cuadro para productos, 16:9 para el banner) y se reducen en JPEG antes de subirlas, para no gastar datos.
 import { Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -15,14 +15,20 @@ export function urlFoto(fotoUrl: string | null | undefined): string | null {
   return fotoUrl.startsWith('http') ? fotoUrl : `${API_BASE_URL}${fotoUrl}`;
 }
 
-async function reducir(uri: string): Promise<FotoLista> {
-  const ctx = ImageManipulator.manipulate(uri).resize({ width: 800 });
+export type TipoFoto = 'producto' | 'banner';
+const FORMATO: Record<TipoFoto, { aspect: [number, number]; ancho: number; titulo: string }> = {
+  producto: { aspect: [1, 1], ancho: 800, titulo: 'Foto del producto' },
+  banner: { aspect: [16, 9], ancho: 1200, titulo: 'Banner de tu negocio' },
+};
+
+async function reducir(uri: string, ancho: number): Promise<FotoLista> {
+  const ctx = ImageManipulator.manipulate(uri).resize({ width: ancho });
   const img = await ctx.renderAsync();
   const out = await img.saveAsync({ compress: 0.7, format: SaveFormat.JPEG, base64: true });
   return { uri: out.uri, base64: out.base64 ?? '' };
 }
 
-async function desde(origen: 'camara' | 'galeria'): Promise<FotoLista | null> {
+async function desde(origen: 'camara' | 'galeria', tipo: TipoFoto): Promise<FotoLista | null> {
   const permiso =
     origen === 'camara'
       ? await ImagePicker.requestCameraPermissionsAsync()
@@ -34,19 +40,25 @@ async function desde(origen: 'camara' | 'galeria'): Promise<FotoLista | null> {
     );
     return null;
   }
-  const opciones: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 };
+  const opciones: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: FORMATO[tipo].aspect, quality: 1 };
   const res = origen === 'camara' ? await ImagePicker.launchCameraAsync(opciones) : await ImagePicker.launchImageLibraryAsync(opciones);
   if (res.canceled || !res.assets?.[0]) return null;
-  return reducir(res.assets[0].uri);
+  return reducir(res.assets[0].uri, FORMATO[tipo].ancho);
 }
 
 // Pregunta si usar la cámara o la galería y devuelve la foto lista para subir (o null si cancela).
-export function elegirFoto(): Promise<FotoLista | null> {
+export function elegirFoto(tipo: TipoFoto = 'producto'): Promise<FotoLista | null> {
   return new Promise((resolve) => {
-    Alert.alert('Foto del producto', '¿De dónde la tomamos?', [
-      { text: 'Cámara', onPress: () => desde('camara').then(resolve, () => resolve(null)) },
-      { text: 'Galería', onPress: () => desde('galeria').then(resolve, () => resolve(null)) },
+    Alert.alert(FORMATO[tipo].titulo, '¿De dónde la tomamos?', [
+      { text: 'Cámara', onPress: () => desde('camara', tipo).then(resolve, () => resolve(null)) },
+      { text: 'Galería', onPress: () => desde('galeria', tipo).then(resolve, () => resolve(null)) },
       { text: 'Cancelar', style: 'cancel', onPress: () => resolve(null) },
     ]);
   });
+}
+
+// Texto corto para el dueño sobre una imagen que el equipo está revisando o rechazó.
+export function textoRevision(rev: { estado: 'pendiente' | 'rechazada'; motivo: string | null } | null | undefined): string | null {
+  if (!rev) return null;
+  return rev.estado === 'pendiente' ? 'En revisión (24 a 48 h)' : `No aprobada: ${rev.motivo ?? 'sin motivo'}`;
 }

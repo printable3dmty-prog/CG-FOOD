@@ -11,6 +11,7 @@ import SellerProfileScreen from '../screens/seller/SellerProfileScreen';
 import SellerOrderDetailScreen from '../screens/seller/SellerOrderDetailScreen';
 import AddProductScreen from '../screens/seller/AddProductScreen';
 import SellerLocationScreen from '../screens/seller/SellerLocationScreen';
+import ChatScreen from '../screens/shared/ChatScreen';
 import { SellerStackParamList, SellerTabParamList } from './types';
 
 const Stack = createNativeStackNavigator<SellerStackParamList>();
@@ -91,6 +92,7 @@ export default function SellerNavigator() {
         component={SellerLocationScreen}
         options={{ headerShown: true, title: 'Mi ubicación' }}
       />
+      <Stack.Screen name="Chat" component={ChatScreen} options={{ headerShown: true, title: 'Chat' }} />
     </Stack.Navigator>
   );
 }

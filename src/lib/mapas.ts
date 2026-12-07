@@ -8,6 +8,20 @@ export interface Coordenadas {
 // Centro del mapa cuando el vendedor todavía no pone su pin y no se pudo leer el GPS.
 // Cámbialo por el centro de tu campus.
 export const CENTRO_CAMPUS: Coordenadas = { lat: 25.724979, lng: -100.313305 };
+// Las entregas a domicilio solo son dentro de este radio (el servidor también lo revisa: CAMPUS_RADIO_KM).
+export const RADIO_CAMPUS_KM = 1.5;
+
+export function distanciaKm(a: Coordenadas, b: Coordenadas) {
+  const rad = (x: number) => (x * Math.PI) / 180;
+  const h =
+    Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+export function dentroDelCampus(c: Coordenadas) {
+  return distanciaKm(CENTRO_CAMPUS, c) <= RADIO_CAMPUS_KM;
+}
 
 // Abre Google Maps (la app si está instalada, si no el navegador) con la ruta caminando
 // desde donde está el comprador hasta el vendedor.

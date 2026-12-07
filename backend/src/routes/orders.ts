@@ -9,6 +9,9 @@ import { congelarDesglose } from '../lib/liquidaciones';
 import { DIAS_PARA_CALIFICAR, recalcularCalificacion } from '../lib/calificaciones';
 import { estadoPreorden } from './vendors';
 import { horaLocal } from '../lib/horas';
+import { CAMPUS, dentroDelCampus } from '../lib/campus';
+import { chatAbierto, chatDisponible, MAX_TEXTO_CHAT } from '../lib/chat';
+import { nombreCorto } from '../lib/calificaciones';
 
 const router = Router();
 
@@ -28,7 +31,10 @@ const TRANSICIONES_VALIDAS: Record<string, string[]> = {
 const createOrderSchema = z.object({
   vendorId: z.string().uuid(),
   items: z.array(z.object({ productId: z.string().uuid(), cantidad: z.number().int().positive() })).min(1),
-  puntoEntrega: z.string().trim().min(1),
+  // Para "recoger" se usa el punto del vendedor; para "domicilio", dónde lo entregan dentro de CU.
+  puntoEntrega: z.string().trim().max(160).optional(),
+  modoEntrega: z.enum(['recoger', 'domicilio']).optional(),
+  entregaCoordenadas: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
   metodoPago: z.enum(['efectivo', 'transferencia', 'mercadopago']),
   notas: z.string().trim().optional(),
 });
@@ -41,15 +47,35 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
   const input = parsed.data;
 
   const { rows: vendorRows } = await pool.query(
-    `SELECT estado_aprobacion, abierto, llegada_at FROM vendors WHERE id = $1`,
+    `SELECT estado_aprobacion, abierto, llegada_at, ubicacion, acepta_recoger, acepta_domicilio FROM vendors WHERE id = $1`,
     [input.vendorId]
   );
   if (vendorRows.length === 0 || vendorRows[0].estado_aprobacion !== 'aprobado') {
     return res.status(409).json({ error: 'Este negocio no está disponible por ahora.' });
   }
+  const vend = vendorRows[0];
+
+  // Entrega. Las apps anteriores no mandan modoEntrega: se usa lo que acepte el vendedor.
+  const modoEntrega = input.modoEntrega ?? (vend.acepta_domicilio && input.puntoEntrega ? 'domicilio' : 'recoger');
+  let puntoEntrega: string;
+  let entregaCoords: { lat: number; lng: number } | null = null;
+  if (modoEntrega === 'recoger') {
+    if (!vend.acepta_recoger) return res.status(409).json({ error: 'Este vendedor solo entrega llevándote el pedido.' });
+    puntoEntrega = vend.ubicacion;
+  } else {
+    if (!vend.acepta_domicilio) return res.status(409).json({ error: 'Este vendedor solo entrega en su punto.' });
+    if (!input.puntoEntrega) return res.status(400).json({ error: 'Escribe dónde te lo entregan dentro de Ciudad Universitaria.' });
+    puntoEntrega = input.puntoEntrega;
+    if (input.entregaCoordenadas) {
+      if (!dentroDelCampus(input.entregaCoordenadas)) {
+        return res.status(400).json({ error: `Solo hay entregas dentro de Ciudad Universitaria (a menos de ${CAMPUS.radioKm} km).` });
+      }
+      entregaCoords = input.entregaCoordenadas;
+    }
+  }
   // Con pre-orden activa el pedido se aparta para cuando el negocio llegue al campus.
-  const preorden = estadoPreorden(vendorRows[0]);
-  if (!vendorRows[0].abierto && !preorden.preorden) {
+  const preorden = estadoPreorden(vend);
+  if (!vend.abierto && !preorden.preorden) {
     return res.status(409).json({ error: 'Este negocio está cerrado en este momento.' });
   }
   if (input.metodoPago === 'mercadopago' && !mercadoPagoConfigurado()) {
@@ -82,11 +108,13 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
     await client.query('BEGIN');
 
     const { rows: orderRows } = await client.query(
-      `INSERT INTO orders (vendor_id, buyer_id, total, punto_entrega, metodo_pago, notas, pago_estado, es_preorden, llegada_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [input.vendorId, req.userId, total, input.puntoEntrega, input.metodoPago, input.notas ?? null,
+      `INSERT INTO orders (vendor_id, buyer_id, total, punto_entrega, metodo_pago, notas, pago_estado, es_preorden, llegada_at,
+                           modo_entrega, entrega_lat, entrega_lng)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      [input.vendorId, req.userId, total, puntoEntrega, input.metodoPago, input.notas ?? null,
        input.metodoPago === 'mercadopago' ? 'pendiente' : 'no_aplica',
-       preorden.preorden, preorden.llegadaEn ? new Date(preorden.llegadaEn) : null]
+       preorden.preorden, preorden.llegadaEn ? new Date(preorden.llegadaEn) : null,
+       modoEntrega, entregaCoords?.lat ?? null, entregaCoords?.lng ?? null]
     );
     const order = orderRows[0];
 
@@ -145,7 +173,7 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
 });
 
 router.get('/mine', requireAuth, async (req: AuthedRequest, res) => {
-  const orders = await fetchOrdersWithItems(`o.buyer_id = $1`, [req.userId]);
+  const orders = await fetchOrdersWithItems(`o.buyer_id = $1`, [req.userId], req.userId);
   res.json({ orders });
 });
 
@@ -154,18 +182,20 @@ router.get('/vendor', requireAuth, async (req: AuthedRequest, res) => {
   if (vendorRows.length === 0) return res.status(404).json({ error: 'No tienes un negocio registrado.' });
 
   // Los pedidos en línea solo le llegan al vendedor cuando ya están pagados.
-  const orders = await fetchOrdersWithItems(`o.vendor_id = $1 AND o.pago_estado NOT IN ('pendiente', 'rechazado')`, [
-    vendorRows[0].id,
-  ]);
+  const orders = await fetchOrdersWithItems(
+    `o.vendor_id = $1 AND o.pago_estado NOT IN ('pendiente', 'rechazado')`,
+    [vendorRows[0].id],
+    req.userId
+  );
   res.json({ orders });
 });
 
 router.get('/:id', requireAuth, async (req: AuthedRequest, res) => {
-  let orders = await fetchOrdersWithItems(`o.id = $1`, [req.params.id]);
+  let orders = await fetchOrdersWithItems(`o.id = $1`, [req.params.id], req.userId);
   if (orders.length === 0) return res.status(404).json({ error: 'Pedido no encontrado.' });
   if (orders[0].pagoEstado === 'pendiente' && orders[0].buyerId === req.userId) {
     await sincronizarPagoPendiente(orders[0].id);
-    orders = await fetchOrdersWithItems(`o.id = $1`, [req.params.id]);
+    orders = await fetchOrdersWithItems(`o.id = $1`, [req.params.id], req.userId);
   }
 
   const order = orders[0];
@@ -178,6 +208,84 @@ router.get('/:id', requireAuth, async (req: AuthedRequest, res) => {
   }
 
   res.json({ order: esComprador ? order : { ...order, checkoutUrl: undefined } });
+});
+
+// ---------- Chat del pedido ----------
+
+// Devuelve el pedido si el usuario es el comprador o el dueño del negocio.
+async function pedidoParaChat(orderId: string, userId: string) {
+  const { rows } = await pool.query(
+    `SELECT o.*, v.owner_user_id, v.nombre AS vendor_nombre, u.nombre AS buyer_nombre
+     FROM orders o JOIN vendors v ON v.id = o.vendor_id JOIN users u ON u.id = o.buyer_id
+     WHERE o.id = $1`,
+    [orderId]
+  );
+  const o = rows[0];
+  if (!o) return null;
+  const esComprador = o.buyer_id === userId;
+  const esVendedor = o.owner_user_id === userId;
+  if (!esComprador && !esVendedor) return null;
+  // El vendedor no ve pedidos en línea sin pagar.
+  if (!esComprador && !chatDisponible(o)) return null;
+  return { o, esComprador };
+}
+
+function toPublicMensaje(m: any, userId: string) {
+  return { id: m.id, texto: m.texto, mio: m.autor_id === userId, creadoEn: new Date(m.created_at).getTime() };
+}
+
+// Mensajes del chat (opcional ?despues=<ms> para traer solo los nuevos). Los marca como leídos.
+router.get('/:id/mensajes', requireAuth, async (req: AuthedRequest, res) => {
+  const p = await pedidoParaChat(String(req.params.id), req.userId!);
+  if (!p) return res.status(404).json({ error: 'Pedido no encontrado.' });
+  const despues = Number(req.query.despues);
+  const { rows } = await pool.query(
+    `SELECT * FROM order_mensajes WHERE order_id = $1 ${Number.isFinite(despues) && despues > 0 ? "AND date_trunc('milliseconds', created_at) > $2" : ''}
+     ORDER BY created_at ASC LIMIT 500`,
+    Number.isFinite(despues) && despues > 0 ? [p.o.id, new Date(despues)] : [p.o.id]
+  );
+  await pool.query(
+    `UPDATE orders SET ${p.esComprador ? 'chat_leido_comprador_at' : 'chat_leido_vendedor_at'} = now() WHERE id = $1`,
+    [p.o.id]
+  );
+  res.json({
+    mensajes: rows.map((m) => toPublicMensaje(m, req.userId!)),
+    chat: {
+      disponible: chatDisponible(p.o),
+      abierto: chatAbierto(p.o),
+      con: p.esComprador ? p.o.vendor_nombre : nombreCorto(p.o.buyer_nombre),
+    },
+  });
+});
+
+const mensajeSchema = z.object({
+  texto: z.string().trim().min(1, 'Escribe un mensaje.').max(MAX_TEXTO_CHAT, `Máximo ${MAX_TEXTO_CHAT} caracteres.`),
+});
+
+router.post('/:id/mensajes', requireAuth, async (req: AuthedRequest, res) => {
+  const parsed = mensajeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Mensaje inválido.' });
+  const p = await pedidoParaChat(String(req.params.id), req.userId!);
+  if (!p) return res.status(404).json({ error: 'Pedido no encontrado.' });
+  if (!chatDisponible(p.o)) return res.status(409).json({ error: 'El chat se abre cuando se confirme tu pago.' });
+  if (!chatAbierto(p.o)) return res.status(409).json({ error: 'Este chat ya se cerró.' });
+
+  const { rows } = await pool.query(
+    `INSERT INTO order_mensajes (order_id, autor_id, texto) VALUES ($1,$2,$3) RETURNING *`,
+    [p.o.id, req.userId, parsed.data.texto]
+  );
+  await pool.query(
+    `UPDATE orders SET ${p.esComprador ? 'chat_leido_comprador_at' : 'chat_leido_vendedor_at'} = now() WHERE id = $1`,
+    [p.o.id]
+  );
+  res.status(201).json({ mensaje: toPublicMensaje(rows[0], req.userId!) });
+
+  const texto = parsed.data.texto;
+  notificarUsuarios([p.esComprador ? p.o.owner_user_id : p.o.buyer_id], {
+    titulo: p.esComprador ? `💬 ${nombreCorto(p.o.buyer_nombre)} (pedido)` : `💬 ${p.o.vendor_nombre}`,
+    cuerpo: texto.length > 120 ? texto.slice(0, 117) + '…' : texto,
+    data: { tipo: 'chat', orderId: String(p.o.id), para: p.esComprador ? 'vendedor' : 'comprador' },
+  }).catch(() => {});
 });
 
 const calificacionSchema = z.object({
@@ -247,6 +355,7 @@ router.patch('/:id/status', requireAuth, async (req: AuthedRequest, res) => {
     updated = await client.query(
       `UPDATE orders SET estado = $1,
          entregado_at = CASE WHEN $1 = 'entregado' THEN now() ELSE entregado_at END,
+         cancelado_at = CASE WHEN $1 = 'cancelado' THEN now() ELSE cancelado_at END,
          pago_estado = CASE WHEN $1 = 'cancelado' AND pago_estado = 'aprobado' THEN 'reembolso_pendiente' ELSE pago_estado END
        WHERE id = $2 AND estado = $3 RETURNING *`,
       [nuevo, req.params.id, order.estado]
@@ -272,17 +381,17 @@ router.patch('/:id/status', requireAuth, async (req: AuthedRequest, res) => {
     const { rows: v } = await pool.query(`SELECT nombre FROM vendors WHERE id = $1`, [order.vendor_id]);
     notificarUsuarios([order.buyer_id], {
       titulo: aviso.titulo(v[0]?.nombre ?? 'Tu vendedor'),
-      cuerpo: aviso.cuerpo(order.punto_entrega),
+      cuerpo: aviso.cuerpo(order.punto_entrega, order.modo_entrega === 'domicilio'),
       data: { tipo: 'pedido', orderId: String(order.id) },
     }).catch(() => {});
   }
 });
 
 // Avisos al comprador cuando el vendedor cambia el estado de su pedido.
-const AVISO_ESTADO: Record<string, { titulo: (vendedor: string) => string; cuerpo: (punto: string) => string }> = {
+const AVISO_ESTADO: Record<string, { titulo: (vendedor: string) => string; cuerpo: (punto: string, domicilio: boolean) => string }> = {
   confirmado: { titulo: (v) => `${v} aceptó tu pedido`, cuerpo: () => 'Te avisamos cuando esté listo.' },
   preparando: { titulo: (v) => `${v} está preparando tu pedido`, cuerpo: () => 'Ya casi.' },
-  listo: { titulo: () => '¡Tu pedido está listo! 🍽️', cuerpo: (p) => `Pasa por él en ${p}.` },
+  listo: { titulo: () => '¡Tu pedido está listo! 🍽️', cuerpo: (p, dom) => (dom ? `Pronto te lo llevan a ${p}.` : `Pasa por él en ${p}.`) },
   en_camino: { titulo: () => 'Tu pedido va en camino', cuerpo: (p) => `Te lo entregan en ${p}.` },
   entregado: { titulo: () => 'Pedido entregado', cuerpo: () => '¡Buen provecho! Tócalo para calificarlo con estrellas ⭐' },
   cancelado: { titulo: (v) => `${v} canceló tu pedido`, cuerpo: () => 'Si pagaste en línea, te devolvemos tu dinero.' },
@@ -292,31 +401,39 @@ export function avisoPedidoNuevo(order: {
   id: string;
   total: string | number;
   punto_entrega: string;
+  modo_entrega?: string;
   es_preorden?: boolean;
   llegada_at?: Date | string | null;
 }) {
   const monto = `${'$'}${Number(order.total).toLocaleString('es-MX', { maximumFractionDigits: 2 })}`;
   const preorden = order.es_preorden && order.llegada_at;
+  const donde = order.modo_entrega === 'domicilio' ? `llévalo a ${order.punto_entrega}` : `entrega en ${order.punto_entrega}`;
   return {
     titulo: preorden ? `Nueva pre-orden por ${monto}` : `Nuevo pedido por ${monto}`,
     cuerpo: preorden
-      ? `Para cuando llegues (${horaLocal(order.llegada_at!)}) · entrega en ${order.punto_entrega}`
-      : `Entrega en ${order.punto_entrega}. Tócalo para verlo.`,
+      ? `Para cuando llegues (${horaLocal(order.llegada_at!)}) · ${donde}`
+      : `${donde[0].toUpperCase()}${donde.slice(1)}. Tócalo para verlo.`,
     data: { tipo: 'pedido_vendedor', orderId: String(order.id) },
   };
 }
 
-async function fetchOrdersWithItems(whereClause: string, params: any[]) {
+// viewerId: quién pide la lista, para contar sus mensajes sin leer del chat.
+async function fetchOrdersWithItems(whereClause: string, params: any[], viewerId?: string) {
+  const v = `$${params.length + 1}`;
   const { rows: orderRows } = await pool.query(
     `SELECT o.*, v.nombre AS vendor_nombre, u.nombre AS buyer_nombre,
-            c.estrellas AS cal_estrellas, c.comentario AS cal_comentario
+            c.estrellas AS cal_estrellas, c.comentario AS cal_comentario,
+            (SELECT COUNT(*)::int FROM order_mensajes m
+              WHERE m.order_id = o.id AND m.autor_id <> ${v}::uuid
+                AND m.created_at > COALESCE(CASE WHEN o.buyer_id = ${v}::uuid THEN o.chat_leido_comprador_at
+                                                 ELSE o.chat_leido_vendedor_at END, 'epoch')) AS sin_leer
      FROM orders o
      JOIN vendors v ON v.id = o.vendor_id
      JOIN users u ON u.id = o.buyer_id
      LEFT JOIN calificaciones c ON c.order_id = o.id
      WHERE ${whereClause}
      ORDER BY o.created_at DESC`,
-    params
+    [...params, viewerId ?? null]
   );
 
   if (orderRows.length === 0) return [];
@@ -357,6 +474,11 @@ function toPublicOrder(row: any, items: any[], vendorNombre?: string, buyerNombr
     llegadaEn: row.llegada_at ? new Date(row.llegada_at).getTime() : null,
     calificacion: row.cal_estrellas ? { estrellas: row.cal_estrellas, comentario: row.cal_comentario ?? null } : null,
     entregadoEn: row.entregado_at ? new Date(row.entregado_at).getTime() : null,
+    modoEntrega: row.modo_entrega ?? 'recoger',
+    entregaCoordenadas: row.entrega_lat != null && row.entrega_lng != null ? { lat: Number(row.entrega_lat), lng: Number(row.entrega_lng) } : null,
+    chatAbierto: chatAbierto(row),
+    chatDisponible: chatDisponible(row),
+    mensajesSinLeer: Number(row.sin_leer ?? 0),
   };
 }
 

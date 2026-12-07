@@ -29,6 +29,14 @@ export interface Product {
   disponible: boolean;
   emoji: string;
   fotoUrl?: string | null; // ruta relativa al backend; usar urlFoto()
+  fotoRevision?: RevisionImagen | null; // solo para el dueño: foto nueva esperando revisión o rechazada
+}
+
+// Las fotos y banners nuevos los revisa el equipo (24 a 48 h) antes de publicarse.
+export interface RevisionImagen {
+  estado: 'pendiente' | 'rechazada';
+  motivo: string | null;
+  enviadaEn: number;
 }
 
 export interface Vendor {
@@ -49,6 +57,10 @@ export interface Vendor {
   ubicacionActualizadaEn?: number | null;
   preorden?: boolean; // todavía no llega al campus, pero ya recibe pedidos
   llegadaEn?: number | null; // hora a la que llega (solo con pre-orden)
+  aceptaRecoger?: boolean; // el comprador recoge en el punto del vendedor
+  aceptaDomicilio?: boolean; // el vendedor lo lleva (solo dentro de Ciudad Universitaria)
+  bannerUrl?: string | null; // imagen de portada aprobada; usar urlFoto()
+  bannerRevision?: RevisionImagen | null; // solo en el negocio propio
   // Solo vienen en el negocio propio (/vendors/mine):
   rfc?: string | null;
   motivoRechazo?: string | null;
@@ -91,6 +103,20 @@ export interface Order {
   llegadaEn?: number | null;
   calificacion?: Calificacion | null;
   entregadoEn?: number | null;
+  modoEntrega?: ModoEntrega;
+  entregaCoordenadas?: { lat: number; lng: number } | null;
+  chatDisponible?: boolean;
+  chatAbierto?: boolean;
+  mensajesSinLeer?: number;
+}
+
+export type ModoEntrega = 'recoger' | 'domicilio';
+
+export interface MensajeChat {
+  id: string;
+  texto: string;
+  mio: boolean;
+  creadoEn: number;
 }
 
 export interface Calificacion {

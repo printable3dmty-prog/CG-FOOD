@@ -9,7 +9,7 @@ import { useVendors } from '../../context/VendorsContext';
 import * as productsApi from '../../api/products';
 import { Product } from '../../types';
 import ProductImage from '../../components/ProductImage';
-import { elegirFoto } from '../../lib/fotos';
+import { elegirFoto, textoRevision } from '../../lib/fotos';
 import { SellerStackParamList, SellerTabParamList } from '../../navigation/types';
 
 type Props = CompositeScreenProps<
@@ -56,6 +56,7 @@ export default function SellerMenuScreen({ navigation }: Props) {
     try {
       const actualizado = await productsApi.subirFoto(product.id, foto.base64);
       setProductos((prev) => prev.map((p) => (p.id === product.id ? actualizado : p)));
+      Alert.alert('Foto enviada a revisión', 'Nuestro equipo la revisa en 24 a 48 horas. Te avisamos cuando se publique.');
     } catch (err: any) {
       Alert.alert('No se pudo subir la foto', err?.message ?? 'Intenta de nuevo.');
     } finally {
@@ -91,7 +92,7 @@ export default function SellerMenuScreen({ navigation }: Props) {
         renderItem={({ item }) => (
           <View style={[styles.card, shadow.card]}>
             <TouchableOpacity onPress={() => cambiarFoto(item)} accessibilityLabel={`Cambiar foto de ${item.nombre}`} style={{ marginRight: spacing.sm }}>
-              <ProductImage emoji={item.emoji} fotoUrl={item.fotoUrl} size={56} />
+              <ProductImage emoji={item.emoji} fotoUrl={item.fotoUrl} size={64} />
               <View style={styles.camBadge}>
                 {subiendo === item.id ? <ActivityIndicator size="small" color={colors.white} /> : <Ionicons name="camera" size={12} color={colors.white} />}
               </View>
@@ -99,6 +100,12 @@ export default function SellerMenuScreen({ navigation }: Props) {
             <View style={{ flex: 1 }}>
               <Text style={styles.nombre}>{item.nombre}</Text>
               <Text style={styles.precio}>${item.precio.toFixed(0)}</Text>
+              {!!item.fotoRevision && (
+                <Text style={[styles.revision, item.fotoRevision.estado === 'rechazada' && styles.revisionMal]} numberOfLines={2}>
+                  {item.fotoRevision.estado === 'pendiente' ? '🕒 Foto nueva ' : '⚠️ Foto '}
+                  {textoRevision(item.fotoRevision)?.replace(/^./, (c) => c.toLowerCase())}
+                </Text>
+              )}
             </View>
             <View style={styles.rightCol}>
               <Switch
@@ -126,6 +133,8 @@ export default function SellerMenuScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  revision: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
+  revisionMal: { color: colors.danger },
   container: { flex: 1, backgroundColor: colors.background },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
   title: { fontSize: fontSize.xl, fontWeight: '800', color: colors.textPrimary },

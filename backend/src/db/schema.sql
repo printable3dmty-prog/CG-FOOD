@@ -203,3 +203,51 @@ ALTER TABLE vendors ADD COLUMN IF NOT EXISTS calificaciones_total INTEGER NOT NU
 ALTER TABLE vendors ADD COLUMN IF NOT EXISTS llegada_at TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS es_preorden BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS llegada_at TIMESTAMPTZ;
+
+-- Entrega: cada vendedor decide si entrega en su punto, si lleva el pedido (solo dentro de
+-- Ciudad Universitaria) o ambas. El comprador elige entre lo que el vendedor acepte.
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS acepta_recoger BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS acepta_domicilio BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS modo_entrega TEXT NOT NULL DEFAULT 'recoger';
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_modo_entrega_check;
+ALTER TABLE orders ADD CONSTRAINT orders_modo_entrega_check CHECK (modo_entrega IN ('recoger', 'domicilio'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS entrega_lat DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS entrega_lng DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancelado_at TIMESTAMPTZ;
+
+-- Chat por pedido entre comprador y vendedor.
+CREATE TABLE IF NOT EXISTS order_mensajes (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id    UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  autor_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  texto       TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS idx_order_mensajes_order ON order_mensajes(order_id, created_at);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS chat_leido_comprador_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS chat_leido_vendedor_at TIMESTAMPTZ;
+
+-- Banner del negocio (imagen ancha arriba de su menú). Solo se guarda la versión aprobada.
+CREATE TABLE IF NOT EXISTS vendor_banners (
+  vendor_id   UUID PRIMARY KEY REFERENCES vendors(id) ON DELETE CASCADE,
+  mime        TEXT NOT NULL,
+  datos       BYTEA NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS banner_actualizado_at TIMESTAMPTZ;
+
+-- Imágenes que suben los vendedores (fotos de productos y banners) esperando revisión del equipo.
+CREATE TABLE IF NOT EXISTS imagenes_revision (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tipo         TEXT NOT NULL CHECK (tipo IN ('producto', 'banner')),
+  ref_id       UUID NOT NULL,           -- id del producto o del negocio
+  vendor_id    UUID NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+  mime         TEXT NOT NULL,
+  datos        BYTEA,                   -- se borra al decidir
+  estado       TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'aprobada', 'rechazada')),
+  motivo       TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+  revisado_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_imagenes_revision_estado ON imagenes_revision(estado, created_at);
+CREATE INDEX IF NOT EXISTS idx_imagenes_revision_ref ON imagenes_revision(tipo, ref_id, created_at DESC);

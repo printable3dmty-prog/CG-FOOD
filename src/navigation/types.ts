@@ -4,6 +4,7 @@ export type BuyerStackParamList = {
   Cart: undefined;
   Checkout: undefined;
   OrderTracking: { orderId: string };
+  Chat: { orderId: string };
   CreateVendor: undefined;
   AdminVendors: undefined;
   AdminPayouts: undefined;
@@ -20,6 +21,7 @@ export type SellerStackParamList = {
   OrderDetail: { orderId: string };
   AddProduct: undefined;
   SellerLocation: undefined;
+  Chat: { orderId: string };
 };
 
 export type SellerTabParamList = {

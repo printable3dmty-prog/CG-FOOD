@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { colors, radius, spacing, fontSize, shadow } from '../theme/theme';
 import QuantityStepper from './QuantityStepper';
 import ProductImage from './ProductImage';
+import ProductDetailModal from './ProductDetailModal';
 
 interface Props {
   product: Product;
@@ -16,14 +17,34 @@ interface Props {
 }
 
 export default function ProductRow({ product, cantidadEnCarrito, onAdd, onIncrease, onDecrease, cerrado }: Props) {
+  const [verGrande, setVerGrande] = useState(false);
+  const sePuedePedir = product.disponible && !cerrado;
   return (
     <View style={[styles.card, shadow.card, !product.disponible && styles.disabledCard]}>
-      <ProductImage emoji={product.emoji} fotoUrl={product.fotoUrl} size={64} style={{ marginRight: spacing.sm }} />
-      <View style={styles.info}>
+      <TouchableOpacity
+        onPress={() => setVerGrande(true)}
+        activeOpacity={0.85}
+        accessibilityRole="imagebutton"
+        accessibilityLabel={`Ver ${product.nombre} en grande`}
+        style={{ marginRight: spacing.sm }}
+      >
+        <ProductImage emoji={product.emoji} fotoUrl={product.fotoUrl} size={88} />
+        {!!product.fotoUrl && (
+          <View style={styles.lupa}>
+            <Ionicons name="expand" size={11} color={colors.white} />
+          </View>
+        )}
+      </TouchableOpacity>
+      <ProductDetailModal
+        product={verGrande ? product : null}
+        onClose={() => setVerGrande(false)}
+        onAdd={sePuedePedir ? (cantidadEnCarrito > 0 ? onIncrease : onAdd) : undefined}
+      />
+      <TouchableOpacity style={styles.info} onPress={() => setVerGrande(true)} activeOpacity={0.7}>
         <Text style={styles.nombre} numberOfLines={1}>{product.nombre}</Text>
         <Text style={styles.desc} numberOfLines={2}>{product.descripcion}</Text>
         <Text style={styles.precio}>${product.precio.toFixed(0)}</Text>
-      </View>
+      </TouchableOpacity>
       <View style={styles.action}>
         {!product.disponible || cerrado ? (
           <Text style={styles.agotado}>{product.disponible ? 'Cerrado' : 'Agotado'}</Text>
@@ -49,16 +70,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   disabledCard: { opacity: 0.55 },
-  emojiWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.md,
-    backgroundColor: colors.background,
+  lupa: {
+    position: 'absolute',
+    right: 4,
+    bottom: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.sm,
   },
-  emoji: { fontSize: 26 },
   info: { flex: 1, marginRight: spacing.sm },
   nombre: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
   desc: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },

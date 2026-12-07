@@ -8,6 +8,7 @@ import StatusBadge from '../../components/StatusBadge';
 import * as ordersApi from '../../api/orders';
 import { Order } from '../../types';
 import Stars from '../../components/Stars';
+import { ChatBadge } from '../../components/ChatButton';
 import { puedeCalificar } from '../../components/RateOrderCard';
 import { Ionicons } from '@expo/vector-icons';
 import { BuyerStackParamList, BuyerTabParamList } from '../../navigation/types';
@@ -66,7 +67,10 @@ export default function OrderHistoryScreen({ navigation }: Props) {
           >
             <View style={styles.cardHeader}>
               <Text style={styles.vendorNombre}>{item.vendorNombre}</Text>
-              <StatusBadge estado={item.estado} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <ChatBadge n={item.mensajesSinLeer} />
+                <StatusBadge estado={item.estado} />
+              </View>
             </View>
             <Text style={styles.itemsSummary} numberOfLines={1}>
               {item.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(', ')}

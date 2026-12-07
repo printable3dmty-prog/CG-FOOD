@@ -1,5 +1,5 @@
 import { api } from '../lib/api';
-import { Product } from '../types';
+import { Product, RevisionImagen } from '../types';
 
 interface ProductResponse {
   id: string;
@@ -11,6 +11,7 @@ interface ProductResponse {
   disponible: boolean;
   emoji: string;
   fotoUrl?: string | null;
+  fotoRevision?: RevisionImagen | null;
 }
 
 function toProduct(p: ProductResponse): Product {
@@ -24,6 +25,7 @@ function toProduct(p: ProductResponse): Product {
     disponible: p.disponible,
     emoji: p.emoji,
     fotoUrl: p.fotoUrl ?? null,
+    fotoRevision: p.fotoRevision ?? null,
   };
 }
 
