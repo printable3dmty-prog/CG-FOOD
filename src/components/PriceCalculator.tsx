@@ -6,6 +6,7 @@ import { desglosar, getTarifas, precioParaGanar, Tarifas, TARIFAS_DEFAULT } from
 interface Props {
   conRfc: boolean;
   onChangePrecio: (precio: number | null) => void; // precio al público que se guardará
+  precioInicial?: number; // al editar: arranca mostrando el precio al público actual
 }
 
 type Modo = 'ganar' | 'publico';
@@ -15,10 +16,10 @@ const pct = (n: number) => `${(n * 100).toLocaleString('es-MX', { maximumFractio
 
 // "Pones lo que quieres ganar y se suma": calcula el precio al público con comisión e impuestos
 // encima y muestra el desglose de lo que pasa con cada venta.
-export default function PriceCalculator({ conRfc, onChangePrecio }: Props) {
+export default function PriceCalculator({ conRfc, onChangePrecio, precioInicial }: Props) {
   const [tarifas, setTarifas] = useState<Tarifas>(TARIFAS_DEFAULT);
-  const [modo, setModo] = useState<Modo>('ganar');
-  const [valor, setValor] = useState('');
+  const [modo, setModo] = useState<Modo>(precioInicial ? 'publico' : 'ganar');
+  const [valor, setValor] = useState(precioInicial ? String(precioInicial) : '');
 
   useEffect(() => {
     getTarifas().then(setTarifas);

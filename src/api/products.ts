@@ -58,7 +58,7 @@ export async function createProduct(input: CreateProductInput): Promise<Product>
   return toProduct(data.product);
 }
 
-export async function updateProduct(id: string, patch: Partial<{ nombre: string; descripcion: string; precio: number; categoria: string; disponible: boolean }>): Promise<Product> {
+export async function updateProduct(id: string, patch: Partial<{ nombre: string; descripcion: string; precio: number; categoria: string; disponible: boolean; emoji: string }>): Promise<Product> {
   const data = await api.patch<{ product: ProductResponse }>(`/products/${id}`, patch);
   return toProduct(data.product);
 }

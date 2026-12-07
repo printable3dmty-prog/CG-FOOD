@@ -1,3 +1,4 @@
+import { Product } from '../types';
 export type BuyerStackParamList = {
   BuyerTabs: undefined;
   VendorMenu: { vendorId: string };
@@ -19,7 +20,7 @@ export type BuyerTabParamList = {
 export type SellerStackParamList = {
   SellerTabs: undefined;
   OrderDetail: { orderId: string };
-  AddProduct: undefined;
+  AddProduct: { product?: Product } | undefined; // con product: editar
   SellerLocation: undefined;
   Chat: { orderId: string };
 };

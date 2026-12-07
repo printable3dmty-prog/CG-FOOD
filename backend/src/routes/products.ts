@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { MENSAJE_FILTRO, sinPalabrasProhibidas } from '../lib/filtro';
 import { z } from 'zod';
 import { pool } from '../db/pool';
 import { requireAuth, optionalAuth, AuthedRequest } from '../middleware/auth';
@@ -24,10 +25,13 @@ router.get('/vendor/:vendorId', optionalAuth, async (req: AuthedRequest, res) =>
   res.json({ products: rows.map((r) => toPublicProduct(r, esDueno ? rev.get(r.id) ?? null : undefined)) });
 });
 
+const nombreProducto = z.string().trim().min(1, 'Escribe el nombre del producto.').max(60, 'El nombre es muy largo (máximo 60).').refine(sinPalabrasProhibidas, MENSAJE_FILTRO);
+const descripcionProducto = z.string().trim().max(300, 'La descripción es muy larga (máximo 300).').refine(sinPalabrasProhibidas, MENSAJE_FILTRO);
+
 const createProductSchema = z.object({
   vendorId: z.string().uuid(),
-  nombre: z.string().trim().min(1),
-  descripcion: z.string().trim().default(''),
+  nombre: nombreProducto,
+  descripcion: descripcionProducto.default(''),
   precio: z.number().positive(),
   categoria: z.string().trim().min(1),
   emoji: z.string().trim().min(1).default('🍽️'),
@@ -57,16 +61,17 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
 });
 
 const updateProductSchema = z.object({
-  nombre: z.string().trim().min(1).optional(),
-  descripcion: z.string().trim().optional(),
-  precio: z.number().positive().optional(),
+  nombre: nombreProducto.optional(),
+  descripcion: descripcionProducto.optional(),
+  precio: z.number().positive().max(100000).optional(),
   categoria: z.string().trim().min(1).optional(),
   disponible: z.boolean().optional(),
+  emoji: z.string().trim().min(1).max(16).optional(),
 });
 
 router.patch('/:id', requireAuth, async (req: AuthedRequest, res) => {
   const parsed = updateProductSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'Datos inválidos.' });
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' });
 
   const existing = await pool.query(
     `SELECT p.*, v.owner_user_id FROM products p JOIN vendors v ON v.id = p.vendor_id WHERE p.id = $1`,

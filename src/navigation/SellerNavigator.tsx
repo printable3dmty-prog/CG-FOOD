@@ -85,7 +85,7 @@ export default function SellerNavigator() {
       <Stack.Screen
         name="AddProduct"
         component={AddProductScreen}
-        options={{ headerShown: true, title: 'Nuevo producto', presentation: 'modal' }}
+        options={({ route }) => ({ headerShown: true, title: route.params?.product ? 'Editar producto' : 'Nuevo producto', presentation: 'modal' })}
       />
       <Stack.Screen
         name="SellerLocation"
