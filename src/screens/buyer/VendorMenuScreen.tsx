@@ -10,7 +10,9 @@ import { useCart } from '../../context/CartContext';
 import { useVendors } from '../../context/VendorsContext';
 import * as vendorsApi from '../../api/vendors';
 import * as productsApi from '../../api/products';
-import { Product, Vendor } from '../../types';
+import { Product, Resena, Vendor } from '../../types';
+import Stars, { RatingLabel } from '../../components/Stars';
+import { cuandoLlega } from '../../lib/horas';
 import { BuyerStackParamList } from '../../navigation/types';
 import VendorLocationMap from '../../components/VendorLocationMap';
 
@@ -26,6 +28,8 @@ export default function VendorMenuScreen({ route, navigation }: Props) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [resenas, setResenas] = useState<Resena[]>([]);
+  const [verTodas, setVerTodas] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,13 +37,15 @@ export default function VendorMenuScreen({ route, navigation }: Props) {
       setLoading(true);
       setErrorMsg(null);
       try {
+        // Siempre se pide fresco: la hora de pre-orden o si abrió pueden haber cambiado.
         const [vendorData, productsData] = await Promise.all([
-          vendor ?? vendorsApi.getVendor(vendorId),
+          vendorsApi.getVendor(vendorId),
           productsApi.listProductsForVendor(vendorId),
         ]);
         if (cancelled) return;
         setVendor(vendorData);
         setProducts(productsData);
+        vendorsApi.listResenas(vendorId).then((r) => !cancelled && setResenas(r)).catch(() => {});
       } catch (err: any) {
         if (!cancelled) setErrorMsg(err?.message ?? 'No se pudo cargar el menú.');
       } finally {
@@ -85,8 +91,7 @@ export default function VendorMenuScreen({ route, navigation }: Props) {
             </View>
             <Text style={styles.nombre}>{vendor.nombre}</Text>
             <View style={styles.metaRow}>
-              <Ionicons name="star" size={14} color={colors.warning} />
-              <Text style={styles.metaText}>{vendor.calificacion.toFixed(1)}</Text>
+              <RatingLabel calificacion={vendor.calificacion} total={vendor.totalCalificaciones} size={14} />
               <Text style={styles.dot}>·</Text>
               <Ionicons name="time-outline" size={14} color={colors.textSecondary} />
               <Text style={styles.metaText}>{vendor.tiempoEntregaMin}-{vendor.tiempoEntregaMax} min</Text>
@@ -102,7 +107,17 @@ export default function VendorMenuScreen({ route, navigation }: Props) {
                 actualizadaEn={vendor.ubicacionActualizadaEn}
               />
             )}
-            {!vendor.abierto && (
+            {vendor.preorden && vendor.llegadaEn ? (
+              <View style={styles.preordenBanner}>
+                <Ionicons name="time" size={18} color={colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.preordenTitle}>Pre-orden · llega {cuandoLlega(vendor.llegadaEn)}</Text>
+                  <Text style={styles.preordenText}>
+                    Trae la comida contada: pide ahora para apartar la tuya y recógela cuando llegue.
+                  </Text>
+                </View>
+              </View>
+            ) : !vendor.abierto && (
               <View style={styles.closedBanner}>
                 <Text style={styles.closedBannerText}>Este vendedor está cerrado en este momento</Text>
               </View>
@@ -113,9 +128,11 @@ export default function VendorMenuScreen({ route, navigation }: Props) {
         }
         renderItem={({ item }) => {
           const enCarrito = items.find((i) => i.product.id === item.id)?.cantidad ?? 0;
+          const puedePedir = vendor.abierto || !!vendor.preorden;
           return (
             <ProductRow
               product={item}
+              cerrado={!puedePedir && enCarrito === 0}
               cantidadEnCarrito={enCarrito}
               onAdd={() => addItem(item, vendor)}
               onIncrease={() => addItem(item, vendor)}
@@ -123,6 +140,30 @@ export default function VendorMenuScreen({ route, navigation }: Props) {
             />
           );
         }}
+        ListFooterComponent={
+          resenas.length > 0 ? (
+            <View style={{ marginTop: spacing.lg }}>
+              <Text style={styles.sectionTitle}>Reseñas</Text>
+              {(verTodas ? resenas : resenas.slice(0, 3)).map((r, i) => (
+                <View key={i} style={[styles.resena, shadow.card]}>
+                  <View style={styles.resenaHeader}>
+                    <Text style={styles.resenaAutor}>{r.autor}</Text>
+                    <Stars valor={r.estrellas} size={12} />
+                  </View>
+                  {r.comentario ? <Text style={styles.resenaTexto}>{r.comentario}</Text> : null}
+                  <Text style={styles.resenaFecha}>
+                    {new Date(r.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}
+                  </Text>
+                </View>
+              ))}
+              {resenas.length > 3 && (
+                <TouchableOpacity onPress={() => setVerTodas((v) => !v)}>
+                  <Text style={styles.verTodas}>{verTodas ? 'Ver menos' : `Ver las ${resenas.length} reseñas`}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : null
+        }
       />
 
       {totalUnidades > 0 && (
@@ -172,6 +213,22 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   closedBannerText: { color: colors.danger, fontSize: fontSize.xs, fontWeight: '700', textAlign: 'center' },
+  preordenBanner: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    backgroundColor: colors.primary + '12',
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginTop: spacing.md,
+  },
+  preordenTitle: { color: colors.primary, fontSize: fontSize.sm, fontWeight: '800' },
+  preordenText: { color: colors.textSecondary, fontSize: fontSize.xs, marginTop: 2, lineHeight: 17 },
+  resena: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
+  resenaHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  resenaAutor: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
+  resenaTexto: { fontSize: fontSize.sm, color: colors.textPrimary, marginTop: 6, lineHeight: 19 },
+  resenaFecha: { fontSize: 11, color: colors.textMuted, marginTop: 6 },
+  verTodas: { color: colors.primary, fontWeight: '700', fontSize: fontSize.sm, textAlign: 'center', paddingVertical: spacing.sm },
   sectionTitle: { fontSize: fontSize.md, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.lg, marginBottom: spacing.sm },
   empty: { color: colors.textMuted, fontSize: fontSize.sm },
   cartBar: {

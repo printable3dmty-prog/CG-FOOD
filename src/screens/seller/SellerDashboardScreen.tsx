@@ -5,6 +5,8 @@ import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
+import PreorderCard from '../../components/PreorderCard';
+import { RatingLabel } from '../../components/Stars';
 import StatusBadge from '../../components/StatusBadge';
 import { useVendors } from '../../context/VendorsContext';
 import * as ordersApi from '../../api/orders';
@@ -108,16 +110,28 @@ export default function SellerDashboardScreen({ navigation }: Props) {
         <View>
           <Text style={styles.greeting}>{vendor?.nombre ?? 'Mi negocio'}</Text>
           <Text style={styles.subtitle}>Panel de vendedor</Text>
+          {vendor && vendor.estadoAprobacion === 'aprobado' && (
+            <View style={{ marginTop: 4 }}>
+              <RatingLabel calificacion={vendor.calificacion} total={vendor.totalCalificaciones} />
+            </View>
+          )}
         </View>
-        <View style={[styles.statusPill, { backgroundColor: vendor?.abierto ? colors.accent + '20' : colors.textMuted + '20' }]}>
-          <View style={[styles.statusDot, { backgroundColor: vendor?.abierto ? colors.accent : colors.textMuted }]} />
-          <Text style={[styles.statusPillText, { color: vendor?.abierto ? colors.accent : colors.textMuted }]}>
-            {vendor?.abierto ? 'Abierto' : 'Cerrado'}
-          </Text>
-        </View>
+        {(() => {
+          const color = vendor?.preorden ? colors.primary : vendor?.abierto ? colors.accent : colors.textMuted;
+          return (
+            <View style={[styles.statusPill, { backgroundColor: color + '20' }]}>
+              <View style={[styles.statusDot, { backgroundColor: color }]} />
+              <Text style={[styles.statusPillText, { color }]}>
+                {vendor?.preorden ? 'Pre-orden' : vendor?.abierto ? 'Abierto' : 'Cerrado'}
+              </Text>
+            </View>
+          );
+        })()}
       </View>
 
       {vendor && <ApprovalBanner vendor={vendor} onReenviar={reenviarSolicitud} />}
+
+      {vendor?.estadoAprobacion === 'aprobado' && <PreorderCard />}
 
       <TouchableOpacity style={[styles.locCard, shadow.card]} activeOpacity={0.85} onPress={() => navigation.navigate('SellerLocation')}>
         <Ionicons name={vendor?.coordenadas ? 'location' : 'location-outline'} size={20} color={colors.primary} />

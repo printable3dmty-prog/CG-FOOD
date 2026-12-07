@@ -1,5 +1,5 @@
 import { api } from '../lib/api';
-import { MetodoPago, Order, OrderStatus, PagoEstado } from '../types';
+import { Calificacion, MetodoPago, Order, OrderStatus, PagoEstado } from '../types';
 
 interface OrderResponse {
   id: string;
@@ -16,6 +16,10 @@ interface OrderResponse {
   checkoutUrl?: string | null;
   notas?: string;
   creadoEn: number;
+  esPreorden?: boolean;
+  llegadaEn?: number | null;
+  calificacion?: Calificacion | null;
+  entregadoEn?: number | null;
 }
 
 function toOrder(o: OrderResponse): Order {
@@ -34,6 +38,10 @@ function toOrder(o: OrderResponse): Order {
     checkoutUrl: o.checkoutUrl ?? null,
     notas: o.notas,
     creadoEn: o.creadoEn,
+    esPreorden: o.esPreorden ?? false,
+    llegadaEn: o.llegadaEn ?? null,
+    calificacion: o.calificacion ?? null,
+    entregadoEn: o.entregadoEn ?? null,
   };
 }
 
@@ -68,4 +76,9 @@ export async function getOrder(id: string): Promise<Order> {
 export async function updateOrderStatus(id: string, estado: OrderStatus): Promise<Order> {
   const data = await api.patch<{ order: OrderResponse }>(`/orders/${id}/status`, { estado });
   return toOrder(data.order);
+}
+
+export async function calificarPedido(id: string, estrellas: number, comentario?: string): Promise<Calificacion> {
+  const data = await api.post<{ calificacion: Calificacion }>(`/orders/${id}/calificacion`, { estrellas, comentario });
+  return data.calificacion;
 }

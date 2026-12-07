@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../types';
 import { colors, radius, spacing, fontSize, shadow } from '../theme/theme';
 import QuantityStepper from './QuantityStepper';
+import ProductImage from './ProductImage';
 
 interface Props {
   product: Product;
@@ -11,22 +12,21 @@ interface Props {
   onAdd: () => void;
   onIncrease: () => void;
   onDecrease: () => void;
+  cerrado?: boolean; // el negocio está cerrado: se ve el menú pero no se puede pedir
 }
 
-export default function ProductRow({ product, cantidadEnCarrito, onAdd, onIncrease, onDecrease }: Props) {
+export default function ProductRow({ product, cantidadEnCarrito, onAdd, onIncrease, onDecrease, cerrado }: Props) {
   return (
     <View style={[styles.card, shadow.card, !product.disponible && styles.disabledCard]}>
-      <View style={styles.emojiWrap}>
-        <Text style={styles.emoji}>{product.emoji}</Text>
-      </View>
+      <ProductImage emoji={product.emoji} fotoUrl={product.fotoUrl} size={64} style={{ marginRight: spacing.sm }} />
       <View style={styles.info}>
         <Text style={styles.nombre} numberOfLines={1}>{product.nombre}</Text>
         <Text style={styles.desc} numberOfLines={2}>{product.descripcion}</Text>
         <Text style={styles.precio}>${product.precio.toFixed(0)}</Text>
       </View>
       <View style={styles.action}>
-        {!product.disponible ? (
-          <Text style={styles.agotado}>Agotado</Text>
+        {!product.disponible || cerrado ? (
+          <Text style={styles.agotado}>{product.disponible ? 'Cerrado' : 'Agotado'}</Text>
         ) : cantidadEnCarrito > 0 ? (
           <QuantityStepper cantidad={cantidadEnCarrito} onIncrease={onIncrease} onDecrease={onDecrease} size="sm" />
         ) : (

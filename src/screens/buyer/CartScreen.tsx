@@ -8,6 +8,7 @@ import QuantityStepper from '../../components/QuantityStepper';
 import Button from '../../components/Button';
 import { useCart } from '../../context/CartContext';
 import { BuyerStackParamList } from '../../navigation/types';
+import ProductImage from '../../components/ProductImage';
 
 type Props = NativeStackScreenProps<BuyerStackParamList, 'Cart'>;
 
@@ -45,7 +46,7 @@ export default function CartScreen({ navigation }: Props) {
         }
         renderItem={({ item }) => (
           <View style={[styles.itemCard, shadow.card]}>
-            <Text style={styles.itemEmoji}>{item.product.emoji}</Text>
+            <ProductImage emoji={item.product.emoji} fotoUrl={item.product.fotoUrl} size={44} />
             <View style={{ flex: 1 }}>
               <Text style={styles.itemNombre}>{item.product.nombre}</Text>
               <Text style={styles.itemPrecio}>${item.product.precio.toFixed(0)} c/u</Text>

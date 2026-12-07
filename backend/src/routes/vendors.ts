@@ -5,6 +5,7 @@ import { requireAuth, AuthedRequest } from '../middleware/auth';
 import { calcularImpuestos, calcularImpuestosDirectos, METODOS_CON_RETENCION, RFC_REGEX, TASAS } from '../lib/taxes';
 import { esClabeValida, enmascararClabe } from '../lib/clabe';
 import { COMISION, UMBRAL_LIQUIDACION, saldoPorLiquidar } from '../lib/liquidaciones';
+import { nombreCorto } from '../lib/calificaciones';
 
 const router = Router();
 
@@ -164,6 +165,28 @@ router.post('/mine/reenviar', requireAuth, async (req: AuthedRequest, res) => {
   res.json({ vendor: toPublicVendor(rows[0], true) });
 });
 
+// Últimas reseñas del negocio (las que traen comentario primero).
+router.get('/:id/resenas', async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT c.estrellas, c.comentario, c.updated_at, u.nombre
+     FROM calificaciones c
+     JOIN users u ON u.id = c.buyer_id
+     JOIN vendors v ON v.id = c.vendor_id AND v.estado_aprobacion = 'aprobado'
+     WHERE c.vendor_id = $1
+     ORDER BY (c.comentario IS NOT NULL) DESC, c.updated_at DESC
+     LIMIT 20`,
+    [req.params.id]
+  );
+  res.json({
+    resenas: rows.map((r) => ({
+      estrellas: r.estrellas,
+      comentario: r.comentario,
+      autor: nombreCorto(r.nombre),
+      fecha: new Date(r.updated_at).getTime(),
+    })),
+  });
+});
+
 router.get('/:id', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT * FROM vendors WHERE id = $1 AND estado_aprobacion = 'aprobado'`,
@@ -236,7 +259,12 @@ const updateVendorSchema = z.object({
     .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
     .nullable()
     .optional(),
+  // Pre-orden: hora (ms) a la que el negocio llega al campus; null la quita.
+  llegadaEn: z.number().int().nullable().optional(),
 });
+
+// Máximo de anticipación para una pre-orden.
+const HORAS_MAX_PREORDEN = 18;
 
 // Columnas que se pueden editar (lista fija: nunca se arma SQL con claves del usuario).
 const COLUMNAS_EDITABLES: Record<string, string> = {
@@ -267,6 +295,23 @@ router.patch('/:id', requireAuth, async (req: AuthedRequest, res) => {
       values.push(c?.lat ?? null, c?.lng ?? null);
       continue;
     }
+    if (key === 'llegadaEn') {
+      if (value === null) {
+        sets.push(`llegada_at = NULL`);
+        continue;
+      }
+      const ms = value as number;
+      if (ms < Date.now() + 60_000) return res.status(400).json({ error: 'La hora de llegada debe ser más tarde que ahora.' });
+      if (ms > Date.now() + HORAS_MAX_PREORDEN * 3600_000) {
+        return res.status(400).json({ error: `Solo puedes abrir pre-órdenes con hasta ${HORAS_MAX_PREORDEN} horas de anticipación.` });
+      }
+      // Con pre-orden el negocio queda abierto: al llegar la hora sigue recibiendo pedidos normales.
+      sets.push(`llegada_at = $${i++}`);
+      values.push(new Date(ms));
+      if (parsed.data.abierto === undefined) sets.push(`abierto = true`);
+      continue;
+    }
+    if (key === 'abierto' && value === false && parsed.data.llegadaEn === undefined) sets.push(`llegada_at = NULL`);
     sets.push(`${COLUMNAS_EDITABLES[key]} = $${i++}`);
     values.push(key === 'rfc' ? value || null : value);
   }
@@ -277,6 +322,13 @@ router.patch('/:id', requireAuth, async (req: AuthedRequest, res) => {
   res.json({ vendor: toPublicVendor(rows[0], true) });
 });
 
+// La pre-orden está activa mientras no llegue la hora de llegada.
+export function estadoPreorden(row: { llegada_at?: Date | string | null }) {
+  const llegada = row.llegada_at ? new Date(row.llegada_at).getTime() : null;
+  const activa = llegada !== null && llegada > Date.now();
+  return { preorden: activa, llegadaEn: activa ? llegada : null };
+}
+
 // privado = true solo para el dueño (incluye RFC y datos de la revisión).
 export function toPublicVendor(row: any, privado = false) {
   const base = {
@@ -286,6 +338,7 @@ export function toPublicVendor(row: any, privado = false) {
     tipo: row.tipo,
     categoria: row.categoria,
     calificacion: Number(row.calificacion),
+    totalCalificaciones: Number(row.calificaciones_total ?? 0),
     tiempoEntregaMin: row.tiempo_entrega_min,
     tiempoEntregaMax: row.tiempo_entrega_max,
     ubicacion: row.ubicacion,
@@ -295,6 +348,7 @@ export function toPublicVendor(row: any, privado = false) {
     estadoAprobacion: row.estado_aprobacion,
     coordenadas: row.lat != null && row.lng != null ? { lat: Number(row.lat), lng: Number(row.lng) } : null,
     ubicacionActualizadaEn: row.ubicacion_actualizada_at ? new Date(row.ubicacion_actualizada_at).getTime() : null,
+    ...estadoPreorden(row),
   };
   if (!privado) return base;
   return {

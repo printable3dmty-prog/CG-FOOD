@@ -70,18 +70,33 @@ Cómo funciona:
 
 El vendedor marca su pin en **Panel → Pon tu ubicación en el mapa** (o Perfil → Mi ubicación en el mapa): toca el mapa, arrastra el pin o usa su GPS, y lo cambia cuando quiera. Los compradores ven el mapa en el menú del vendedor y el botón **Cómo llegar**, que abre Google Maps con la ruta caminando (también en el seguimiento del pedido).
 
-El mapa usa módulos nativos (`react-native-maps`, `expo-location`), así que **necesita un APK nuevo** (no llega con `eas update`) y una clave de Google Maps:
+El mapa es de **OpenStreetMap** (Leaflet dentro de un WebView, `src/components/MapaOSM.tsx`): **no necesita clave de Google ni cuenta de facturación**. Usa módulos nativos (`react-native-webview`, `expo-location`), así que llega con el APK nuevo, no con `eas update`. La atribución "© OpenStreetMap" debe quedarse visible (lo pide su licencia).
 
-1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto (pide una cuenta de facturación; el mapa en apps Android no se cobra por uso).
-2. **APIs y servicios → Biblioteca → Maps SDK for Android → Habilitar**.
-3. **Credenciales → Crear credenciales → Clave de API**. Restríngela a *Apps para Android* con el paquete `com.cgfood.app` y la huella SHA-1 que muestra `eas credentials -p android`.
-4. Guárdala en EAS (no en el repositorio):
+El centro del mapa cuando el vendedor aún no pone su pin está en `src/lib/mapas.ts` (`CENTRO_CAMPUS`).
+
+## Fotos de productos
+
+El vendedor pone la foto al crear el producto o tocando la imagen en **Menú**. Se recorta en cuadro y se reduce a 800 px en el celular (~50-150 KB) y se guarda en la base de datos (`product_fotos`), así que no hace falta otro servicio.
+
+## Notificaciones push
+
+Avisan al vendedor de pedidos nuevos (en línea: cuando se confirma el pago) y al comprador de cada cambio de estado; también de la aprobación del negocio y de las transferencias. Tocar el aviso abre el pedido.
+
+Antes de compilar el APK (el archivo de Firebase va dentro del APK):
+1. En [Firebase](https://console.firebase.google.com/) crea un proyecto → **Agregar app → Android** con el paquete `com.cgfood.app` → descarga `google-services.json` (no lo subas a GitHub).
+2. Guárdalo en EAS:
    ```bash
-   eas env:create --name GOOGLE_MAPS_API_KEY --value TU_CLAVE --environment preview --environment production --visibility sensitive
+   eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment preview --environment production --visibility secret
    ```
-5. Compila e instala el APK nuevo: `eas build -p android --profile preview`.
 
-`app.config.js` lee esa variable al compilar. El centro del mapa cuando el vendedor aún no pone su pin está en `src/lib/mapas.ts` (`CENTRO_CAMPUS`).
+Para que Expo pueda enviar (se puede hacer después, sin APK nuevo):
+3. Firebase → Configuración del proyecto → **Cuentas de servicio → Generar nueva clave privada**.
+4. `eas credentials -p android` → *Google Service Account* → *Manage your Google Service Account Key for Push Notifications (FCM V1)* → sube ese JSON.
+
+## Actualizaciones dentro de la app
+
+- Al abrir la app se busca una actualización (`eas update`); si hay, aparece **"Hay una actualización lista → Actualizar"**. También en **Perfil → Buscar actualizaciones**, que muestra la versión instalada.
+- Cuando un cambio necesite APK nuevo: sube `version` en `app.json`, compila, y en Railway pon `APP_VERSION_MINIMA` (la nueva versión) y `APP_APK_URL` (el enlace de descarga del build en expo.dev). Las apps con un APK anterior mostrarán **"Descarga la nueva versión"**.
 
 ## Aviso de privacidad
 
