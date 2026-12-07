@@ -45,3 +45,5 @@ yarn-error.*
 
 # Firebase (se carga como variable de archivo en EAS)
 google-services.json
+# Clave privada de la cuenta de servicio de Firebase (se sube con `eas credentials`, nunca a git)
+*firebase-adminsdk*.json
