@@ -1,5 +1,5 @@
 import { api } from '../lib/api';
-import { Calificacion, MetodoPago, Order, OrderStatus, PagoEstado } from '../types';
+import { Calificacion, MensajeChat, MetodoPago, ModoEntrega, Order, OrderStatus, PagoEstado } from '../types';
 
 interface OrderResponse {
   id: string;
@@ -20,6 +20,11 @@ interface OrderResponse {
   llegadaEn?: number | null;
   calificacion?: Calificacion | null;
   entregadoEn?: number | null;
+  modoEntrega?: ModoEntrega;
+  entregaCoordenadas?: { lat: number; lng: number } | null;
+  chatDisponible?: boolean;
+  chatAbierto?: boolean;
+  mensajesSinLeer?: number;
 }
 
 function toOrder(o: OrderResponse): Order {
@@ -42,13 +47,20 @@ function toOrder(o: OrderResponse): Order {
     llegadaEn: o.llegadaEn ?? null,
     calificacion: o.calificacion ?? null,
     entregadoEn: o.entregadoEn ?? null,
+    modoEntrega: o.modoEntrega ?? 'recoger',
+    entregaCoordenadas: o.entregaCoordenadas ?? null,
+    chatDisponible: o.chatDisponible ?? false,
+    chatAbierto: o.chatAbierto ?? false,
+    mensajesSinLeer: o.mensajesSinLeer ?? 0,
   };
 }
 
 export interface CreateOrderInput {
   vendorId: string;
   items: { productId: string; cantidad: number }[];
-  puntoEntrega: string;
+  modoEntrega: ModoEntrega;
+  puntoEntrega?: string; // solo para "domicilio"
+  entregaCoordenadas?: { lat: number; lng: number } | null;
   metodoPago: MetodoPago;
   notas?: string;
 }
@@ -81,4 +93,20 @@ export async function updateOrderStatus(id: string, estado: OrderStatus): Promis
 export async function calificarPedido(id: string, estrellas: number, comentario?: string): Promise<Calificacion> {
   const data = await api.post<{ calificacion: Calificacion }>(`/orders/${id}/calificacion`, { estrellas, comentario });
   return data.calificacion;
+}
+
+export interface ChatInfo {
+  disponible: boolean;
+  abierto: boolean;
+  con: string; // nombre de la otra persona
+}
+
+export async function listMensajes(orderId: string, despues?: number): Promise<{ mensajes: MensajeChat[]; chat: ChatInfo }> {
+  const q = despues ? `?despues=${despues}` : '';
+  return api.get<{ mensajes: MensajeChat[]; chat: ChatInfo }>(`/orders/${orderId}/mensajes${q}`);
+}
+
+export async function enviarMensaje(orderId: string, texto: string): Promise<MensajeChat> {
+  const data = await api.post<{ mensaje: MensajeChat }>(`/orders/${orderId}/mensajes`, { texto });
+  return data.mensaje;
 }

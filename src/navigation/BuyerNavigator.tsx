@@ -14,6 +14,7 @@ import OrderTrackingScreen from '../screens/buyer/OrderTrackingScreen';
 import CreateVendorScreen from '../screens/buyer/CreateVendorScreen';
 import AdminVendorsScreen from '../screens/buyer/AdminVendorsScreen';
 import AdminPayoutsScreen from '../screens/buyer/AdminPayoutsScreen';
+import ChatScreen from '../screens/shared/ChatScreen';
 import { BuyerStackParamList, BuyerTabParamList } from './types';
 
 const Stack = createNativeStackNavigator<BuyerStackParamList>();
@@ -90,6 +91,7 @@ export default function BuyerNavigator() {
         component={OrderTrackingScreen}
         options={{ headerShown: true, title: 'Tu pedido', headerBackVisible: false }}
       />
+      <Stack.Screen name="Chat" component={ChatScreen} options={{ headerShown: true, title: 'Chat' }} />
       <Stack.Screen
         name="CreateVendor"
         component={CreateVendorScreen}

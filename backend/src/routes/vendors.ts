@@ -261,6 +261,9 @@ const updateVendorSchema = z.object({
     .optional(),
   // Pre-orden: hora (ms) a la que el negocio llega al campus; null la quita.
   llegadaEn: z.number().int().nullable().optional(),
+  // Cómo entrega: en su punto, llevándolo (solo dentro de CU) o ambas.
+  aceptaRecoger: z.boolean().optional(),
+  aceptaDomicilio: z.boolean().optional(),
 });
 
 // Máximo de anticipación para una pre-orden.
@@ -275,14 +278,24 @@ const COLUMNAS_EDITABLES: Record<string, string> = {
   rfc: 'rfc',
   clabe: 'clabe',
   titularCuenta: 'titular_cuenta',
+  aceptaRecoger: 'acepta_recoger',
+  aceptaDomicilio: 'acepta_domicilio',
 };
 
 router.patch('/:id', requireAuth, async (req: AuthedRequest, res) => {
   const parsed = updateVendorSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos.' });
 
-  const owned = await pool.query(`SELECT id FROM vendors WHERE id = $1 AND owner_user_id = $2`, [req.params.id, req.userId]);
+  const owned = await pool.query(
+    `SELECT id, acepta_recoger, acepta_domicilio FROM vendors WHERE id = $1 AND owner_user_id = $2`,
+    [req.params.id, req.userId]
+  );
   if (owned.rows.length === 0) return res.status(403).json({ error: 'No puedes editar este negocio.' });
+  const recoger = parsed.data.aceptaRecoger ?? owned.rows[0].acepta_recoger;
+  const domicilio = parsed.data.aceptaDomicilio ?? owned.rows[0].acepta_domicilio;
+  if (!recoger && !domicilio) {
+    return res.status(400).json({ error: 'Elige al menos una forma de entregar: en tu punto o llevándolo.' });
+  }
 
   const sets: string[] = [];
   const values: any[] = [];
@@ -349,6 +362,8 @@ export function toPublicVendor(row: any, privado = false) {
     coordenadas: row.lat != null && row.lng != null ? { lat: Number(row.lat), lng: Number(row.lng) } : null,
     ubicacionActualizadaEn: row.ubicacion_actualizada_at ? new Date(row.ubicacion_actualizada_at).getTime() : null,
     ...estadoPreorden(row),
+    aceptaRecoger: row.acepta_recoger ?? true,
+    aceptaDomicilio: row.acepta_domicilio ?? false,
   };
   if (!privado) return base;
   return {

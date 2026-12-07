@@ -99,6 +99,20 @@ export default function VendorMenuScreen({ route, navigation }: Props) {
               <Ionicons name="location-outline" size={14} color={colors.textSecondary} />
               <Text style={styles.metaText}>{vendor.ubicacion}</Text>
             </View>
+            <View style={styles.entregaRow}>
+              {(vendor.aceptaRecoger ?? true) && (
+                <View style={styles.entregaChip}>
+                  <Ionicons name="walk-outline" size={13} color={colors.textSecondary} />
+                  <Text style={styles.entregaChipText}>Pasas por él</Text>
+                </View>
+              )}
+              {vendor.aceptaDomicilio && (
+                <View style={styles.entregaChip}>
+                  <Ionicons name="bicycle-outline" size={13} color={colors.textSecondary} />
+                  <Text style={styles.entregaChipText}>Te lo lleva (dentro de CU)</Text>
+                </View>
+              )}
+            </View>
             {vendor.coordenadas && (
               <VendorLocationMap
                 coordenadas={vendor.coordenadas}
@@ -213,6 +227,19 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   closedBannerText: { color: colors.danger, fontSize: fontSize.xs, fontWeight: '700', textAlign: 'center' },
+  entregaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.sm },
+  entregaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  entregaChipText: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
   preordenBanner: {
     flexDirection: 'row',
     gap: spacing.sm,

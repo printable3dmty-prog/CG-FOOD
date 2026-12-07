@@ -203,3 +203,26 @@ ALTER TABLE vendors ADD COLUMN IF NOT EXISTS calificaciones_total INTEGER NOT NU
 ALTER TABLE vendors ADD COLUMN IF NOT EXISTS llegada_at TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS es_preorden BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS llegada_at TIMESTAMPTZ;
+
+-- Entrega: cada vendedor decide si entrega en su punto, si lleva el pedido (solo dentro de
+-- Ciudad Universitaria) o ambas. El comprador elige entre lo que el vendedor acepte.
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS acepta_recoger BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS acepta_domicilio BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS modo_entrega TEXT NOT NULL DEFAULT 'recoger';
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_modo_entrega_check;
+ALTER TABLE orders ADD CONSTRAINT orders_modo_entrega_check CHECK (modo_entrega IN ('recoger', 'domicilio'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS entrega_lat DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS entrega_lng DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancelado_at TIMESTAMPTZ;
+
+-- Chat por pedido entre comprador y vendedor.
+CREATE TABLE IF NOT EXISTS order_mensajes (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id    UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  autor_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  texto       TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS idx_order_mensajes_order ON order_mensajes(order_id, created_at);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS chat_leido_comprador_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS chat_leido_vendedor_at TIMESTAMPTZ;

@@ -15,7 +15,7 @@ module.exports = ({ config }) => ({
     [
       'expo-location',
       {
-        locationWhenInUsePermission: 'CG-FOOD usa tu ubicación para marcar en el mapa dónde estás vendiendo.',
+        locationWhenInUsePermission: 'CG-FOOD usa tu ubicación para marcar dónde estás vendiendo o dónde te entregan tu pedido.',
       },
     ],
     [

@@ -6,6 +6,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import StatusBadge from '../../components/StatusBadge';
 import { cuandoLlega } from '../../lib/horas';
+import { ChatBadge } from '../../components/ChatButton';
 import * as ordersApi from '../../api/orders';
 import { Order, OrderStatus } from '../../types';
 import { SellerStackParamList, SellerTabParamList } from '../../navigation/types';
@@ -85,7 +86,10 @@ export default function SellerOrdersScreen({ navigation }: Props) {
           >
             <View style={styles.cardHeader}>
               <Text style={styles.buyer}>{item.buyerNombre}</Text>
-              <StatusBadge estado={item.estado} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <ChatBadge n={item.mensajesSinLeer} />
+                <StatusBadge estado={item.estado} />
+              </View>
             </View>
             {item.esPreorden && item.llegadaEn && (
               <Text style={styles.preorden}>⏰ Pre-orden · para tu llegada {cuandoLlega(item.llegadaEn)}</Text>
@@ -94,7 +98,7 @@ export default function SellerOrdersScreen({ navigation }: Props) {
               {item.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(', ')}
             </Text>
             <View style={styles.footer}>
-              <Text style={styles.punto}>📍 {item.puntoEntrega}</Text>
+              <Text style={styles.punto}>{item.modoEntrega === 'domicilio' ? '🛵' : '📍'} {item.puntoEntrega}</Text>
               <Text style={styles.total}>${item.total.toFixed(0)}</Text>
             </View>
           </TouchableOpacity>

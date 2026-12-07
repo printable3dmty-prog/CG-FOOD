@@ -6,6 +6,7 @@ import Button from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
 import TermsModal, { DocumentoLegal } from '../../components/TermsModal';
 import UpdateMenuItem from '../../components/UpdateMenuItem';
+import DeliveryOptionsCard from '../../components/DeliveryOptionsCard';
 import { useVendors } from '../../context/VendorsContext';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -72,6 +73,8 @@ export default function SellerProfileScreen() {
           />
         </View>
       </View>
+
+      <DeliveryOptionsCard />
 
       <View style={styles.menuGroup}>
         {[

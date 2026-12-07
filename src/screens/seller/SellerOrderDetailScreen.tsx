@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { colors, radius, spacing, fontSize, shadow } from '../../theme/theme';
 import Button from '../../components/Button';
 import StatusBadge from '../../components/StatusBadge';
 import Stars from '../../components/Stars';
+import ChatButton from '../../components/ChatButton';
+import { abrirComoLlegar } from '../../lib/mapas';
 import { cuandoLlega } from '../../lib/horas';
 import * as ordersApi from '../../api/orders';
 import { Order, OrderStatus } from '../../types';
@@ -25,20 +28,24 @@ export default function SellerOrderDetailScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    ordersApi
-      .getOrder(orderId)
-      .then((data) => {
-        if (!cancelled) setOrder(data);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [orderId]);
+  // Se recarga al volver a esta pantalla (por ejemplo, después del chat).
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      ordersApi
+        .getOrder(orderId)
+        .then((data) => {
+          if (!cancelled) setOrder(data);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [orderId])
+  );
 
   const cambiarEstado = async (estado: OrderStatus) => {
     setUpdating(true);
@@ -98,10 +105,19 @@ export default function SellerOrderDetailScreen({ route, navigation }: Props) {
             ⏰ Pre-orden: lo apartaron para cuando llegues {cuandoLlega(order.llegadaEn)}
           </Text>
         )}
-        <Text style={styles.meta}>📍 {order.puntoEntrega}</Text>
+        <Text style={styles.meta}>
+          {order.modoEntrega === 'domicilio' ? `🛵 Llévalo a: ${order.puntoEntrega}` : `📍 Pasa a recogerlo a: ${order.puntoEntrega}`}
+        </Text>
+        {order.modoEntrega === 'domicilio' && order.entregaCoordenadas && (
+          <Text style={[styles.meta, { color: colors.primary, fontWeight: '700' }]} onPress={() => abrirComoLlegar(order.entregaCoordenadas!)}>
+            🧭 Ver en Google Maps dónde está el cliente
+          </Text>
+        )}
         <Text style={styles.meta}>{order.metodoPago === 'efectivo' ? '💵 Pago en efectivo' : order.metodoPago === 'mercadopago' ? '✅ Pagado en línea (Mercado Pago)' : '🏦 Pago por transferencia'}</Text>
         {order.notas && <Text style={styles.meta}>📝 {order.notas}</Text>}
       </View>
+
+      <ChatButton order={order} con={order.buyerNombre || 'el cliente'} onPress={() => navigation.navigate('Chat', { orderId: order.id })} />
 
       {order.calificacion && (
         <View style={[styles.card, shadow.card]}>

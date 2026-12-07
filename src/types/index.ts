@@ -49,6 +49,8 @@ export interface Vendor {
   ubicacionActualizadaEn?: number | null;
   preorden?: boolean; // todavía no llega al campus, pero ya recibe pedidos
   llegadaEn?: number | null; // hora a la que llega (solo con pre-orden)
+  aceptaRecoger?: boolean; // el comprador recoge en el punto del vendedor
+  aceptaDomicilio?: boolean; // el vendedor lo lleva (solo dentro de Ciudad Universitaria)
   // Solo vienen en el negocio propio (/vendors/mine):
   rfc?: string | null;
   motivoRechazo?: string | null;
@@ -91,6 +93,20 @@ export interface Order {
   llegadaEn?: number | null;
   calificacion?: Calificacion | null;
   entregadoEn?: number | null;
+  modoEntrega?: ModoEntrega;
+  entregaCoordenadas?: { lat: number; lng: number } | null;
+  chatDisponible?: boolean;
+  chatAbierto?: boolean;
+  mensajesSinLeer?: number;
+}
+
+export type ModoEntrega = 'recoger' | 'domicilio';
+
+export interface MensajeChat {
+  id: string;
+  texto: string;
+  mio: boolean;
+  creadoEn: number;
 }
 
 export interface Calificacion {

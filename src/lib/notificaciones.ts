@@ -56,7 +56,7 @@ export async function quitarNotificaciones(): Promise<void> {
   tokenActual = null;
 }
 
-export type DatosAviso = { tipo?: string; orderId?: string };
+export type DatosAviso = { tipo?: string; orderId?: string; para?: 'comprador' | 'vendedor' };
 
 // Llama a `onAbrir` cuando el usuario toca un aviso (también si la app estaba cerrada).
 export function escucharToques(onAbrir: (datos: DatosAviso) => void): () => void {

@@ -9,6 +9,7 @@ import * as vendorsApi from '../../api/vendors';
 import { abrirComoLlegar } from '../../lib/mapas';
 import { cuandoLlega } from '../../lib/horas';
 import RateOrderCard from '../../components/RateOrderCard';
+import ChatButton from '../../components/ChatButton';
 import { Order, OrderStatus, Vendor } from '../../types';
 import { BuyerStackParamList } from '../../navigation/types';
 
@@ -177,7 +178,9 @@ export default function OrderTrackingScreen({ route, navigation }: Props) {
         </View>
         <View style={styles.detailRow}>
           <Ionicons name="location-outline" size={14} color={colors.textSecondary} />
-          <Text style={styles.detailMeta}>Recoger en {order.puntoEntrega}</Text>
+          <Text style={styles.detailMeta}>
+            {order.modoEntrega === 'domicilio' ? `Te lo llevan a ${order.puntoEntrega}` : `Recoger en ${order.puntoEntrega}`}
+          </Text>
         </View>
         <View style={styles.detailRow}>
           <Ionicons
@@ -195,11 +198,17 @@ export default function OrderTrackingScreen({ route, navigation }: Props) {
         </View>
       </View>
 
+      <ChatButton
+        order={order}
+        con={order.vendorNombre || 'el vendedor'}
+        onPress={() => navigation.navigate('Chat', { orderId: order.id })}
+      />
+
       {order.estado === 'entregado' && (
         <RateOrderCard order={order} onCalificado={(c) => setOrder({ ...order, calificacion: c })} />
       )}
 
-      {vendor?.coordenadas && order.estado !== 'entregado' && order.estado !== 'cancelado' && (
+      {vendor?.coordenadas && order.modoEntrega !== 'domicilio' && order.estado !== 'entregado' && order.estado !== 'cancelado' && (
         <Button
           label={`Cómo llegar con ${order.vendorNombre}`}
           onPress={() => abrirComoLlegar(vendor.coordenadas!)}
